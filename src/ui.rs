@@ -14,6 +14,7 @@ fn badge(kind: Kind, set: &str) -> (&'static str, u8) {
     let (glyph, ascii, color) = match kind {
         Kind::Cmd | Kind::Sub => ("$", "$", 97),
         Kind::Flag => ("?", "?", 71),
+        Kind::Short => ("ϟ", "!", 208),
         Kind::File => ("≡", "f", 67),
         Kind::Dir => ("▸", "d", 32),
         Kind::Branch => ("⎇", "b", 166),
