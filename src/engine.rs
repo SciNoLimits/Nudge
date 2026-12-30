@@ -145,7 +145,7 @@ impl Specs {
         }
         if words.is_empty() {
             if cur.contains('/') { return done(&cur, paths(&cur, false)) }
-            if cur.is_empty() { return (0, vec![]) }
+            // if cur.is_empty() { return (0, vec![]) }
             let mut all: Vec<Item> = self.root.sub.iter().map(|(n, c)| item(n.clone(), c.desc.clone(), Kind::Cmd)).collect();
             all.extend(commands());
             return done(&cur, all);

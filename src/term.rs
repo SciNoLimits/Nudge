@@ -62,6 +62,8 @@ struct Ui {
     typed: bool,
     fresh: bool, // the list matches what has been typed
     enabled: bool,
+    details: bool, // toggled by 2nd Ctrl+Space
+    force: bool,   // triggered by 1st Ctrl+Space
     line: String,
     list: Option<Reply>,
     sel: usize,
@@ -159,34 +161,79 @@ impl Ui {
         out.extend_from_slice(b"\x1b[0m\x1b8");
     }
 
-    /// Draws below the cursor, or above it near the bottom, so nothing ever scrolls.
+    /// Draws below the cursor, or above it near the bottom, plus a side doc card when `details` is active.
     fn draw(&mut self, out: &mut Vec<u8>) {
         let Some(list) = self.list.as_ref().filter(|l| !l.items.is_empty()) else { return };
         let cfg = Config::load();
         let (row, col) = self.screen.screen().cursor_position();
         let (height, cols) = self.screen.screen().size();
         let (below, above) = ((height - row - 1) as usize, row as usize);
-        let extra = if cfg.desc { 2 } else { 0 };
-        let want = cfg.rows.min(list.items.len()) + extra;
+
+        // +2 accounts for the top and bottom rounded borders
+        let want = cfg.rows.min(list.items.len()) + 2;
         let down = below >= want || below >= above;
         let room = if down { below } else { above };
-        if room <= extra { return }
-        let (width, lines) = ui::panel(&list.items, &list.hints, self.sel, cfg.rows.min(room - extra), &cfg, cols as usize);
-        let left = (col as usize).saturating_sub(list.len + ui::gutter(&cfg)).min((cols as usize).saturating_sub(width));
+        if room < 3 { return }
+
+        let visible_rows = cfg.rows.min(list.items.len()).min(room - 2);
+        let top = self.sel.saturating_sub(visible_rows - 1);
+        let (width, lines) = ui::panel(&list.items, &list.hints, self.sel, visible_rows, &cfg, cols as usize);
+
+        let left = (col as usize)
+            .saturating_sub(list.len + ui::gutter(&cfg))
+            .min((cols as usize).saturating_sub(width));
         let first = if down { row + 1 } else { row - lines.len() as u16 };
+
         out.extend_from_slice(b"\x1b7");
         for (n, line) in lines.iter().enumerate() {
             let r = first + n as u16;
             out.extend_from_slice(format!("\x1b[{};{}H{line}", r + 1, left + 1).as_bytes());
             self.drawn.push(r);
         }
+
+        // Render VS Code-style side documentation card when toggled with Ctrl+Space
+        if self.details {
+            let right_space = (cols as usize).saturating_sub(left + width);
+            let left_space = left;
+            let (doc_left, avail_w) = if right_space >= 22 || right_space >= left_space {
+                (left + width, right_space)
+            } else {
+                (0, left_space)
+            };
+
+            // Align top of doc card with the currently highlighted row
+            let sel_offset = (self.sel - top + 1) as u16;
+            let anchor_row = first + sel_offset;
+            let max_doc_rows = (height.saturating_sub(anchor_row)) as usize;
+
+            if let Some((card_w, card_lines)) = ui::doc_card(&list.items[self.sel], avail_w, max_doc_rows, &cfg) {
+                let actual_left = if doc_left == 0 && left_space > card_w {
+                    left - card_w
+                } else {
+                    doc_left
+                };
+                for (n, cline) in card_lines.iter().enumerate() {
+                    let r = anchor_row + n as u16;
+                    if r >= height { break }
+                    out.extend_from_slice(format!("\x1b[{};{}H{cline}", r + 1, actual_left + 1).as_bytes());
+                    if !self.drawn.contains(&r) {
+                        self.drawn.push(r);
+                    }
+                }
+            }
+        }
+
         out.extend_from_slice(b"\x1b8");
     }
 
+    
     fn close(&mut self) {
         self.list = None;
         self.line.clear();
+        self.details = false;
+        self.force = false;
     }
+
 
     /// The word being completed.
     fn word(&self, len: usize) -> String {
@@ -215,22 +262,54 @@ impl Ui {
 
     /// Keys for the panel. Returns the bytes to hand to the shell.
     fn key(&mut self, input: &[u8]) -> Vec<u8> {
-        if let (false, Some(list)) = (self.drawn.is_empty(), &self.list) {
-            let count = list.items.len();
+        // Ctrl+Space sends ASCII NUL (0x00)
+        if input == b"\x00" {
+            if !self.drawn.is_empty() && self.list.is_some() {
+                self.details = !self.details;
+            } else {
+                self.force = true;
+                self.details = false;
+            }
+            self.typed = true;
+            return vec![];
+        }
+
+        if self.list.is_some() {
+            let count = self.list.as_ref().unwrap().items.len();
             match input {
-                b"\x1b[A" | b"\x1bOA" if self.sel > 0 => { self.sel -= 1; self.moved = true; return vec![] }
-                b"\x1b[B" | b"\x1bOB" => { self.sel = (self.sel + 1) % count; self.moved = true; return vec![] }
-                b"\x1b" => { self.typed = false; return vec![] }
-                b"\t" if !self.fresh => return vec![],
+                b"\x1b[A" | b"\x1bOA" if self.sel > 0 => {
+                    self.sel -= 1;
+                    self.moved = true;
+                    self.typed = true;
+                    return vec![];
+                }
+                b"\x1b[B" | b"\x1bOB" if count > 0 => {
+                    self.sel = (self.sel + 1) % count;
+                    self.moved = true;
+                    self.typed = true;
+                    return vec![];
+                }
+                b"\x1b" => {
+                    self.typed = false;
+                    return vec![];
+                }
+                b"\t" if !self.fresh => {
+                    self.typed = true;
+                    return vec![];
+                }
                 b"\t" => return self.accept(),
-                b"\r" | b"\x1bOM" if self.fresh && enter_accepts(&list.items[self.sel], &self.word(list.len), self.moved) => return self.accept(),
+                b"\r" | b"\x1bOM" if self.fresh && enter_accepts(&self.list.as_ref().unwrap().items[self.sel], &self.word(self.list.as_ref().unwrap().len), self.moved) => {
+                    return self.accept();
+                }
                 _ => {}
             }
         }
         self.fresh = false;
-        self.typed = matches!(input, [0x7f] | [8] | [23]) || (!input.is_empty() && input.iter().all(|b| *b >= 32 && *b != 127));
+        self.typed = matches!(input, [0x7f] | [8] | [0x17]) || (!input.is_empty() && input.iter().all(|b| *b >= 32 && *b != 127));
         input.to_vec()
     }
+
+
 }
 
 /// Enter inserts the highlighted row, unless what is typed should simply run.
@@ -296,8 +375,24 @@ pub fn wrap(shell: &str) -> i32 {
     let _ = write!(stdout, "{}\x1b[H", "\n".repeat(ws.ws_row as usize));
 
     let (ask, answers) = worker();
-    let mut ui = Ui { screen: vt100::Parser::new(ws.ws_row, ws.ws_col, 0), carry: vec![], start: None, typed: false, fresh: false,
-        enabled: true, line: String::new(), list: None, sel: 0, moved: false, drawn: vec![], cwd: ".".into(), env: None, env_file: env_file.clone() };
+    let mut ui = Ui {
+        screen: vt100::Parser::new(ws.ws_row, ws.ws_col, 0),
+        carry: vec![],
+        start: None,
+        typed: false,
+        fresh: false,
+        enabled: true,
+        details: false,
+        force: false,
+        line: String::new(),
+        list: None,
+        sel: 0,
+        moved: false,
+        drawn: vec![],
+        cwd: ".".into(),
+        env: None,
+        env_file: env_file.clone(),
+    };
     let (mut seq, mut waiting) = (0u64, false);
     let mut pending: Vec<u8> = vec![]; // input not yet accepted by the shell
     let mut buf = [0u8; 16384];
@@ -319,7 +414,21 @@ pub fn wrap(shell: &str) -> i32 {
             let n = stdin.read(&mut buf).unwrap_or(0);
             if n == 0 { break }
             pending.extend(ui.key(&buf[..n]));
-            if !ui.typed { ui.erase(&mut out); ui.close() } else if pending.is_empty() { ui.erase(&mut out); redraw = true }
+            if !ui.typed {
+                ui.erase(&mut out);
+                ui.close();
+            } else if pending.is_empty() {
+                ui.erase(&mut out);
+                redraw = true;
+                if ui.force && ui.enabled {
+                    if let Some(line) = ui.input() {
+                        seq += 1;
+                        ui.line = line.clone();
+                        let _ = ask.send((seq, line, ui.cwd.clone(), ui.env.take()));
+                        waiting = true;
+                    }
+                }
+            }
         }
         if !pending.is_empty() {
             if let Ok(n) = pty.write(&pending) { pending.drain(..n); }
@@ -331,10 +440,10 @@ pub fn wrap(shell: &str) -> i32 {
                     ui.erase(&mut out);
                     ui.output(&buf[..n], &mut out);
                     redraw = true;
-                    let line = if ui.typed && ui.enabled { ui.input() } else { None };
-                    // suggestions start once the command name is finished
-                    match line.filter(|l| l.trim_start().contains(' ')) {
-                        Some(line) if line != ui.line => {
+                    let line = if (ui.typed || ui.force) && ui.enabled { ui.input() } else { None };
+                    match line.filter(|l| ui.force || l.trim_start().contains(' ')) {
+                        Some(line) if line != ui.line || ui.force => {
+                            ui.force = false;
                             seq += 1;
                             ui.line = line.clone();
                             let _ = ask.send((seq, line, ui.cwd.clone(), ui.env.take()));
