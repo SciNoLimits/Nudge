@@ -3,7 +3,7 @@ use std::process::{Command, Stdio};
 use std::{env, fs, path::PathBuf, time::Duration};
 
 #[derive(Clone, Copy, PartialEq)]
-pub enum Kind { Cmd, Sub, Flag, File, Dir, Value, Var }
+pub enum Kind { Cmd, Sub, Flag, File, Dir, Value, Var, Short, Branch, Current, Target }
 #[derive(Clone)]
 pub struct Item { pub value: String, pub desc: String, pub kind: Kind, pub hits: Vec<usize> }
 fn item(value: impl Into<String>, desc: impl Into<String>, kind: Kind) -> Item {
@@ -11,7 +11,7 @@ fn item(value: impl Into<String>, desc: impl Into<String>, kind: Kind) -> Item {
 }
 
 #[derive(Default, Clone)]
-struct Node { desc: String, gens: Vec<String>, sub: Vec<(String, Node)>, opt: Vec<(String, String, Option<String>)> }
+struct Node { desc: String, gens: Vec<String>, sub: Vec<(String, Node)>, opt: Vec<(String, String, Option<String>)>, short: Vec<(String, String)> }
 impl Node {
     fn get(&self, name: &str) -> Option<&Node> { self.sub.iter().find(|s| s.0 == name).map(|s| &s.1) }
     fn merge(&mut self, name: &str, new: Node) {
@@ -20,6 +20,7 @@ impl Node {
                 if !new.desc.is_empty() { old.desc = new.desc }
                 if !new.gens.is_empty() { old.gens = new.gens }
                 for (n, c) in new.sub { old.merge(&n, c) }
+                old.short.extend(new.short);
                 for o in new.opt { old.opt.retain(|x| x.0 != o.0); old.opt.push(o) }
             }
             None => self.sub.push((name.into(), new)),
@@ -32,6 +33,7 @@ fn build(node: &mut Node, lines: &[(isize, &str)], i: &mut usize, depth: isize) 
         let (indent, text) = lines[*i];
         *i += 1;
         let (head, desc) = text.split_once(" : ").unwrap_or((text, ""));
+        if let Some(t) = head.strip_prefix('!') { node.short.push((t.into(), desc.into())); continue }
         let mut parts = head.split_whitespace();
         let names = parts.next().unwrap_or("");
         let gens: Vec<String> = parts.filter_map(|p| p.strip_prefix('@')).map(String::from).collect();
@@ -77,6 +79,16 @@ impl Specs {
         }
         specs
     }
+    /// Placeholder shown after a subcommand, such as <branch>.
+    pub fn hint(&self, line: &str, name: &str) -> String {
+        let mut here = &self.root;
+        for w in tokenize(line).0.iter().filter(|w| !w.starts_with('-')) {
+            if let Some(n) = here.get(w) { here = n }
+        }
+        let Some(g) = here.get(name).and_then(|n| n.gens.first()) else { return String::new() };
+        let word = match g.as_str() { "br" => "branch", "changed" | "files" => "file", "dirs" => "dir", "pkg" | "cpkg" => "package", "none" => "value", o => o };
+        format!("<{word}>")
+    }
     pub fn count(&self) -> usize { self.root.sub.len() }
 
     fn values(&self, gen: &str, cur: &str, prev: &str) -> Vec<Item> {
@@ -92,7 +104,18 @@ impl Specs {
             .lines()
             .filter_map(|l| {
                 let (v, d) = l.trim().split_once('\t').unwrap_or((l.trim(), ""));
-                (!v.is_empty()).then(|| item(quote(v), d.trim(), Kind::Value))
+                let (kind, label) = match gen {
+                    "br" if d == "current" => (Kind::Current, "Current branch"),
+                    "br" => (Kind::Branch, "Branch"),
+                    "make" => (Kind::Target, "Make target"),
+                    "changed" => (Kind::File, "Changed file"),
+                    "pkg" | "cpkg" => (Kind::Value, "Package"),
+                    "topic" => (Kind::Value, "Topic"),
+                    "ctr" => (Kind::Value, d),
+                    "pid" => (Kind::Value, d),
+                    other => (Kind::Value, other),
+                };
+                (!v.is_empty()).then(|| item(quote(v), label, kind))
             })
             .collect()
     }
@@ -153,12 +176,13 @@ impl Specs {
             return done(&cur, flags);
         }
         let mut found: Vec<Item> = if pos.is_empty() {
-            here.sub.iter().map(|(n, c)| item(n.clone(), c.desc.clone(), Kind::Sub)).collect()
+            here.short.iter().map(|(t, d)| item(t.clone(), d.clone(), Kind::Short))
+                .chain(here.sub.iter().map(|(n, c)| item(n.clone(), c.desc.clone(), Kind::Sub))).collect()
         } else { vec![] };
         if !here.gens.is_empty() {
             let gen = &here.gens[pos.len().min(here.gens.len() - 1)];
             found.extend(self.values(gen, &cur, pos.last().map_or("", |s| s.as_str())));
-        } else if here.sub.is_empty() {
+        } else if here.sub.is_empty() && (!cur.is_empty() || self.root.get(&path[0]).is_some()) {
             found = paths(&cur, false);
         }
         done(&cur, found)
@@ -281,7 +305,7 @@ fn run(argv: &[&str]) -> String {
 }
 
 fn cached(key: &str, ttl: u64, make: impl FnOnce() -> String) -> String {
-    let ctx = ["ROS_DOMAIN_ID", "DOCKER_HOST", "KUBECONFIG"].map(|v| env::var(v).unwrap_or_default()).join("\0");
+    let ctx = ["AMENT_PREFIX_PATH", "PATH", "ROS_DOMAIN_ID", "DOCKER_HOST", "KUBECONFIG"].map(|v| env::var(v).unwrap_or_default()).join("\0");
     let full = format!("{key}\0{ctx}\0{}", env::current_dir().unwrap_or_default().display());
     let hash = full.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100000001b3));
     let file = cache_dir().join(format!("{hash:x}"));

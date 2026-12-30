@@ -1,9 +1,14 @@
 [package]
 name = "nudge"
-version = "1.0.0"
+version = "2.0.0"
 edition = "2021"
+license = "Apache-2.0"
+description = "Popup autocomplete for bash and zsh"
+repository = "https://github.com/SciNoLimits/Nudge"
 
 [dependencies]
+libc = "0.2"
+vt100 = "0.15"
 
 [profile.release]
 lto = true

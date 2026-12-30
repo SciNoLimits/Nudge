@@ -1,5 +1,5 @@
 # <indent>name[,alias] [@values per argument] : description
-@br = git for-each-ref --format='%(refname:short)' refs/heads refs/remotes refs/tags
+@br = git for-each-ref --sort=-HEAD --format='%(refname:short)%09%(if)%(HEAD)%(then)%(if:equals=*)%(HEAD)%(then)current%(end)%(end)' refs/heads refs/remotes refs/tags
 @remote = git remote
 @changed = git status --porcelain | cut -c4-
 @stash = git stash list --format='%gd%x09%s'
@@ -39,7 +39,8 @@ git : Version control
  status : Show working tree state
   -s,--short : Short format
  add @changed : Stage changes
- commit : Record changes
+ !commit -m '|' : Git commit shortcut
+ commit @files : Record changes
   -m,--message @none : Commit message
   --amend : Edit last commit
  checkout @br : Switch or restore
@@ -225,13 +226,14 @@ python,python3 : Python
 code : Editor
 vim,nano : Editor
 
-@theme = printf 'dark\nlight\nmonokai\nplain\n'
+@theme = printf 'dark\nlight\nmonokai\n'
 nudge : Autocomplete settings
  theme @theme : Change colours
  config : Show or set options
   theme @theme : Colour theme
   icons,rows,width,border,desc,fuzzy : Option
  on,off : Toggle in this shell
+ setup : Enable or remove in your shell
  doctor : Check the setup
  cache : Cache
   clear : Forget cached values

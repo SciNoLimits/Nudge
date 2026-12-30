@@ -1,7 +1,5 @@
 #!/bin/sh
 set -eu
-for rc in "$HOME/.bashrc" "$HOME/.zshrc"; do
-  [ -f "$rc" ] && sed -i '/# nudge$/d' "$rc"
-done
+[ -x "$HOME/.local/bin/nudge" ] && "$HOME/.local/bin/nudge" setup --remove
 rm -rf "$HOME/.local/bin/nudge" "${XDG_CACHE_HOME:-$HOME/.cache}/nudge"
 echo "Removed. Settings remain in ~/.config/nudge."
