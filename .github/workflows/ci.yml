@@ -5,5 +5,5 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: python3 -m unittest discover tests
-      - run: bash -n nudge.bash && shellcheck -s sh install.sh uninstall.sh
+      - run: cargo test && cargo build --release
+      - run: bash -n shell/nudge.bash

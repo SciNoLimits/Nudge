@@ -224,3 +224,15 @@ gcc,g++ : Compiler
 python,python3 : Python
 code : Editor
 vim,nano : Editor
+
+@theme = printf 'dark\nlight\nmonokai\nplain\n'
+nudge : Autocomplete settings
+ theme @theme : Change colours
+ config : Show or set options
+  theme @theme : Colour theme
+  icons,rows,width,border,desc,fuzzy : Option
+ on,off : Toggle in this shell
+ doctor : Check the setup
+ cache : Cache
+  clear : Forget cached values
+ help,version : Info

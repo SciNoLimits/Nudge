@@ -1,19 +1,22 @@
 # Nudge
-Dropdown completions for bash and zsh on Linux.
+Fast popup autocomplete for bash 4.4+ and zsh 5.9+ on Linux, written in Rust with no dependencies.
 
-    sh install.sh        # remove with: sh uninstall.sh
+    sh install.sh      # needs cargo: sudo apt install cargo
+    sh uninstall.sh
 
-Needs python3, plus bash 4.4+ or zsh 5.9+. `man` pages supply extra option lists.
+**bash:** Tab opens the popup; type to filter, Up/Down, Tab/Enter accept, Esc close.
+**zsh:** the popup follows your typing; Up/Down, Tab accept, Ctrl-G close.
 
-| | bash | zsh |
-|-|-|-|
-| Opens | on Tab | as you type |
-| Keys | type to filter, Up/Down, Tab/Enter accept, Esc close | Up/Down, Tab accept, Ctrl-G close |
+## Commands
+    nudge theme light
+    nudge config rows 12        # theme icons rows width border desc fuzzy
+    nudge off / nudge on
+    nudge doctor
+    nudge cache clear
+    nudge help
 
-Enter in the menu only inserts; press Enter again to run.
-
-## Add commands
-Create `~/.config/nudge/mine.spec`:
+## Your own completions
+`~/.config/nudge/mine.spec`:
 
     @env = ls ~/envs
     deploy : My tool
@@ -21,10 +24,3 @@ Create `~/.config/nudge/mine.spec`:
       -v,--verbose : More output
 
 Generators run as shell commands under your account, so only use specs you trust.
-
-## Troubleshooting
-`NUDGE_DEBUG=1 python3 ~/.local/share/nudge/nudge.py "git ch"` shows errors.
-zsh-autosuggestions draws in the same area, so disable one of the two.
-
-## Develop
-    python3 -m unittest discover tests

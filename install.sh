@@ -1,14 +1,17 @@
 #!/bin/sh
 set -eu
-src=$(cd "$(dirname "$0")" && pwd)
-dest="$HOME/.local/share/nudge"
-command -v python3 >/dev/null || { echo "python3 is required" >&2; exit 1; }
-mkdir -p "$dest"
-cp "$src/nudge.py" "$src/nudge.bash" "$src/nudge.zsh" "$src/commands.spec" "$dest/"
+cd "$(dirname "$0")"
+command -v cargo >/dev/null || { echo "Rust is required: sudo apt install cargo" >&2; exit 1; }
+cargo build --release
+mkdir -p "$HOME/.local/bin"
+install -m 755 target/release/nudge "$HOME/.local/bin/nudge"
 for sh in bash zsh; do
   rc="$HOME/.${sh}rc"
-  command -v $sh >/dev/null && [ -f "$rc" ] || continue
-  grep -qF "nudge/nudge.$sh" "$rc" || printf '\n[ -f "%s" ] && . "%s"\n' "$dest/nudge.$sh" "$dest/nudge.$sh" >>"$rc"
+  [ -f "$rc" ] || continue
+  # remove lines left by the Python version and earlier installs
+  sed -i '/nudge\/nudge\.\(bash\|zsh\)/d; /# nudge$/d' "$rc"
+  echo "eval \"\$(\"\$HOME/.local/bin/nudge\" init $sh)\" # nudge" >>"$rc"
   echo "Enabled for $sh"
 done
-echo "Open a new terminal."
+rm -rf "$HOME/.local/share/nudge"
+echo "Done. Open a new terminal."
