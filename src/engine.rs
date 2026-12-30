@@ -5,9 +5,12 @@ use std::{env, fs, path::PathBuf, time::Duration};
 #[derive(Clone, Copy, PartialEq)]
 pub enum Kind { Cmd, Sub, Flag, File, Dir, Value, Var, Short, Branch, Current, Target }
 #[derive(Clone)]
-pub struct Item { pub value: String, pub desc: String, pub kind: Kind, pub hits: Vec<usize> }
+pub struct Item { pub value: String, pub desc: String, pub kind: Kind, pub hits: Vec<usize>,
+    /// When Enter may insert it: 0 only after arrow keys, 1 once a word is started, 2 always.
+    pub enter: u8 }
 fn item(value: impl Into<String>, desc: impl Into<String>, kind: Kind) -> Item {
-    Item { value: value.into(), desc: desc.into(), kind, hits: vec![] }
+    let enter = if matches!(kind, Kind::Sub | Kind::Short | Kind::Value | Kind::Branch | Kind::Current | Kind::Target) { 2 } else { 1 };
+    Item { value: value.into(), desc: desc.into(), kind, hits: vec![], enter }
 }
 
 #[derive(Default, Clone)]
@@ -115,7 +118,7 @@ impl Specs {
                     "pid" => (Kind::Value, d),
                     other => (Kind::Value, other),
                 };
-                (!v.is_empty()).then(|| item(quote(v), label, kind))
+                (!v.is_empty()).then(|| Item { enter: 2, ..item(quote(v), label, kind) })
             })
             .collect()
     }
@@ -181,7 +184,9 @@ impl Specs {
         } else { vec![] };
         if !here.gens.is_empty() {
             let gen = &here.gens[pos.len().min(here.gens.len() - 1)];
-            found.extend(self.values(gen, &cur, pos.last().map_or("", |s| s.as_str())));
+            let repeat = pos.len() >= here.gens.len();
+            found.extend(self.values(gen, &cur, pos.last().map_or("", |s| s.as_str()))
+                .into_iter().map(|i| Item { enter: if repeat { i.enter.min(1) } else { i.enter }, ..i }));
         } else if here.sub.is_empty() && (!cur.is_empty() || self.root.get(&path[0]).is_some()) {
             found = paths(&cur, false);
         }
@@ -250,7 +255,9 @@ fn paths(cur: &str, dirs_only: bool) -> Vec<Item> {
             let dir = e.path().is_dir();
             if (name.starts_with('.') && !tail.starts_with('.')) || (dirs_only && !dir) { return None }
             let value = format!("{prefix}{}{}", quote(&name), if dir { "/" } else { "" });
-            Some(item(value, "", if dir { Kind::Dir } else { Kind::File }))
+            let found = item(value, "", if dir { Kind::Dir } else { Kind::File });
+            // any file could be meant as free text, so Enter leaves it alone
+            Some(Item { enter: dirs_only as u8, ..found })
         })
         .collect();
     out.sort_by(|a, b| (a.kind != Kind::Dir, &a.value).cmp(&(b.kind != Kind::Dir, &b.value)));
@@ -270,9 +277,12 @@ fn commands() -> Vec<Item> {
 pub fn rank(items: Vec<Item>, cur: &str, fuzzy: bool) -> Vec<Item> {
     let query: Vec<char> = unquote(cur).chars().map(|c| c.to_ascii_lowercase()).collect();
     let mut seen = HashSet::new();
+    // a finished word: Enter should run the command
+    let exact = !cur.is_empty() && items.iter().any(|i| i.value == cur || i.value.trim_end_matches(['/', '=']) == cur);
     let mut scored: Vec<(usize, Item)> = items.into_iter()
         .filter(|i| i.value != cur && seen.insert(i.value.clone()))
         .filter_map(|mut i| {
+            if exact { i.enter = 0 }
             let v: Vec<char> = i.value.chars().map(|c| c.to_ascii_lowercase()).collect();
             let at = if query.is_empty() { Some(0) } else { v.windows(query.len()).position(|w| w == query) };
             let score = match at {

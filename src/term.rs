@@ -65,6 +65,7 @@ struct Ui {
     line: String,
     list: Option<Reply>,
     sel: usize,
+    moved: bool, // arrows were used on this list
     drawn: Vec<u16>,
     cwd: String,
     env: Option<Vec<u8>>,
@@ -187,38 +188,70 @@ impl Ui {
         self.line.clear();
     }
 
+    /// The word being completed.
+    fn word(&self, len: usize) -> String {
+        self.line.chars().skip(self.line.chars().count().saturating_sub(len)).collect()
+    }
+
+    /// The keystrokes that turn the current word into the selected suggestion.
+    fn accept(&mut self) -> Vec<u8> {
+        let Some(list) = &self.list else { return vec![] };
+        let item = &list.items[self.sel];
+        let token = self.word(list.len);
+        let (head, tail) = item.value.split_once('|').unwrap_or((&item.value, ""));
+        // only type what is missing, to avoid visible deleting
+        let mut send = match head.strip_prefix(&token) {
+            Some(rest) => rest.as_bytes().to_vec(),
+            None => { let mut v = vec![0x7f; list.len]; v.extend_from_slice(head.as_bytes()); v }
+        };
+        send.extend_from_slice(tail.as_bytes());
+        if tail.is_empty() && !head.ends_with(['/', '=']) { send.push(b' ') }
+        for _ in tail.chars() { send.extend_from_slice(b"\x1b[D") }
+        self.typed = tail.is_empty();
+        self.fresh = false;
+        self.close();
+        send
+    }
+
     /// Keys for the panel. Returns the bytes to hand to the shell.
     fn key(&mut self, input: &[u8]) -> Vec<u8> {
         if let (false, Some(list)) = (self.drawn.is_empty(), &self.list) {
             let count = list.items.len();
             match input {
-                b"\x1b[A" | b"\x1bOA" if self.sel > 0 => { self.sel -= 1; return vec![] }
-                b"\x1b[B" | b"\x1bOB" => { self.sel = (self.sel + 1) % count; return vec![] }
+                b"\x1b[A" | b"\x1bOA" if self.sel > 0 => { self.sel -= 1; self.moved = true; return vec![] }
+                b"\x1b[B" | b"\x1bOB" => { self.sel = (self.sel + 1) % count; self.moved = true; return vec![] }
                 b"\x1b" => { self.typed = false; return vec![] }
                 b"\t" if !self.fresh => return vec![],
-                b"\t" => {
-                    let item = &list.items[self.sel];
-                    let typed: Vec<char> = self.line.chars().collect();
-                    let token: String = typed[typed.len().saturating_sub(list.len)..].iter().collect();
-                    let (head, tail) = item.value.split_once('|').unwrap_or((&item.value, ""));
-                    // only type what is missing, to avoid visible deleting
-                    let mut send = match head.strip_prefix(&token) {
-                        Some(rest) => rest.as_bytes().to_vec(),
-                        None => { let mut v = vec![0x7f; list.len]; v.extend_from_slice(head.as_bytes()); v }
-                    };
-                    send.extend_from_slice(tail.as_bytes());
-                    if tail.is_empty() && !head.ends_with(['/', '=']) { send.push(b' ') }
-                    for _ in tail.chars() { send.extend_from_slice(b"\x1b[D") }
-                    self.typed = tail.is_empty();
-                    self.close();
-                    return send;
-                }
+                b"\t" => return self.accept(),
+                b"\r" | b"\x1bOM" if self.fresh && enter_accepts(&list.items[self.sel], &self.word(list.len), self.moved) => return self.accept(),
                 _ => {}
             }
         }
         self.fresh = false;
         self.typed = matches!(input, [0x7f] | [8] | [23]) || (!input.is_empty() && input.iter().all(|b| *b >= 32 && *b != 127));
         input.to_vec()
+    }
+}
+
+/// Enter inserts the highlighted row, unless what is typed should simply run.
+fn enter_accepts(item: &Item, word: &str, moved: bool) -> bool {
+    if moved { return true }
+    if word.is_empty() { return item.enter == 2 }
+    item.enter > 0 && !word.ends_with(['/', '=']) && item.value.to_lowercase().starts_with(&word.to_lowercase())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn enter(line: &str) -> bool {
+        let (len, items) = Specs::load().suggest(line, true);
+        let word: String = line.chars().skip(line.len() - len).collect();
+        items.first().map_or(false, |i| enter_accepts(i, &word, false))
+    }
+    #[test]
+    fn enter_inserts_or_runs() {
+        for line in ["git ", "git chec", "ros2 topic "] { assert!(enter(line), "{line}") }
+        for line in ["git status", "git status ", "git commit", "cd ", "ls -zz"] { assert!(!enter(line), "{line}") }
     }
 }
 
@@ -264,7 +297,7 @@ pub fn wrap(shell: &str) -> i32 {
 
     let (ask, answers) = worker();
     let mut ui = Ui { screen: vt100::Parser::new(ws.ws_row, ws.ws_col, 0), carry: vec![], start: None, typed: false, fresh: false,
-        enabled: true, line: String::new(), list: None, sel: 0, drawn: vec![], cwd: ".".into(), env: None, env_file: env_file.clone() };
+        enabled: true, line: String::new(), list: None, sel: 0, moved: false, drawn: vec![], cwd: ".".into(), env: None, env_file: env_file.clone() };
     let (mut seq, mut waiting) = (0u64, false);
     let mut pending: Vec<u8> = vec![]; // input not yet accepted by the shell
     let mut buf = [0u8; 16384];
@@ -325,6 +358,7 @@ pub fn wrap(shell: &str) -> i32 {
                     ui.erase(&mut out);
                     ui.list = Some(r);
                     ui.sel = 0;
+                    ui.moved = false;
                     ui.fresh = true;
                     redraw = true;
                 }
