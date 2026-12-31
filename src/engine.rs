@@ -140,9 +140,11 @@ pub struct Specs {
     gens: Vec<(String, String)>,
 }
 
+include!(concat!(env!("OUT_DIR"), "/bundled_specs.rs"));
+
 impl Specs {
     pub fn load() -> Specs {
-        let mut texts = vec![include_str!("../commands.spec").to_string()];
+        let mut texts: Vec<String> = BUNDLED_SPECS.iter().map(|s| (*s).to_string()).collect();
         let mut user: Vec<PathBuf> = fs::read_dir(config_dir())
             .into_iter()
             .flatten()
