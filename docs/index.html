@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Nudge — Popup autocomplete for bash and zsh</title>
+  <meta name="description" content="Nudge is a lightweight, context-aware popup autocomplete for bash and zsh on Linux. Written in Rust with fuzzy matching, man page docs, themes, and 45 built-in command specs.">
+  <meta name="theme-color" content="#fbfbfd">
+
+  <!-- Open Graph / Social -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Nudge — Autocomplete, nudged.">
+  <meta property="og:description" content="Popup autocomplete for bash and zsh on Linux. Fast, local, and written in Rust.">
+  <meta property="og:image" content="assets/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Nudge — Autocomplete, nudged.">
+  <meta name="twitter:description" content="Popup autocomplete for bash and zsh on Linux. Written in Rust.">
+  <meta name="twitter:image" content="assets/og-image.png">
+
+  <!-- Icons -->
+  <link rel="icon" type="image/svg+xml" href="assets/nudge-logo.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
+
+  <!-- Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Global frosted navigation bar -->
+  <header class="nav" id="top-nav">
+    <div class="nav-inner">
+      <a href="#top" class="nav-brand" id="nav-brand-link" aria-label="Nudge home">
+        <img src="assets/nudge-logo.svg" alt="" width="24" height="24" class="nav-logo">
+        <span class="nav-wordmark">Nudge</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="#overview" id="nav-overview-link">Overview</a>
+        <a href="#themes" id="nav-themes-link">Themes</a>
+        <a href="#specs" id="nav-specs-link">Specs</a>
+        <a href="#download" id="nav-download-link">Download</a>
+      </nav>
+
+      <div class="nav-actions">
+        <a href="https://github.com/SciNoLimits/Nudge" target="_blank" rel="noopener noreferrer" class="nav-icon-link" id="nav-github-link" aria-label="View Nudge on GitHub">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2z"/>
+          </svg>
+        </a>
+        <a href="#download" class="nav-cta" id="nav-get-btn">Get Nudge</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero Section -->
+    <section class="hero">
+      <div class="container hero-content">
+        <div class="hero-icon-wrap reveal">
+          <img src="assets/nudge-icon.png" alt="Nudge app icon" width="108" height="108" class="hero-icon">
+        </div>
+
+        <h1 class="hero-title reveal">Autocomplete, nudged.</h1>
+
+        <p class="hero-subtitle reveal">
+          A crisp popup that thinks alongside your bash and zsh prompt.
+          Built in Rust for speed, privacy, and everyday focus on Linux.
+        </p>
+
+        <div class="hero-actions reveal">
+          <a href="#download" class="btn btn-primary" id="hero-download-btn">
+            Download for Linux
+          </a>
+          <a href="https://github.com/SciNoLimits/Nudge" target="_blank" rel="noopener noreferrer" class="btn-link" id="hero-github-link">
+            View on GitHub <span aria-hidden="true">›</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- Interactive Live Terminal Stage -->
+      <div class="container stage-wrap">
+        <div class="terminal-window" id="hero-terminal" data-theme="dark">
+          <div class="terminal-chrome">
+            <div class="window-dots" aria-hidden="true">
+              <span class="dot dot-close"></span>
+              <span class="dot dot-min"></span>
+              <span class="dot dot-max"></span>
+            </div>
+            <div class="terminal-title">zsh — ~/projects/nudge</div>
+            <div class="terminal-badge" id="hero-status-label">Interactive</div>
+          </div>
+
+          <div class="terminal-body" id="hero-terminal-body">
+            <div class="terminal-history" aria-hidden="true">
+              <div class="history-line"><span class="prompt-dir">~/projects/nudge</span> <span class="prompt-branch">main</span> <span class="prompt-sym">›</span> nudge doctor</div>
+              <div class="history-out"><span class="out-dim">Nudge v1.0.0 · 45 specs loaded · man ✓ · timeout ✓</span></div>
+            </div>
+
+            <div class="terminal-input-row">
+              <span class="prompt-dir">~/projects/nudge</span>
+              <span class="prompt-branch">main</span>
+              <span class="prompt-sym">›</span>
+              <label for="terminal-input" class="sr-only">Try typing a command to preview Nudge autocomplete</label>
+              <input
+                id="terminal-input"
+                type="text"
+                value="git "
+                spellcheck="false"
+                autocomplete="off"
+                autocorrect="off"
+                autocapitalize="off"
+                aria-controls="hero-popup-list"
+                aria-autocomplete="list"
+              >
+            </div>
+
+            <!-- Live Nudge Popup + Side Doc Card -->
+            <div class="nudge-overlay" id="hero-overlay">
+              <div class="nudge-panel" id="hero-popup-list" role="listbox" aria-label="Autocomplete suggestions"></div>
+              <aside class="nudge-doc" id="hero-doc-card" aria-label="Selected item documentation"></aside>
+            </div>
+
+            <div class="terminal-hint-bar">
+              <span><kbd>↑</kbd><kbd>↓</kbd> Select</span>
+              <span><kbd>Tab</kbd> Insert</span>
+              <span><kbd>Esc</kbd> Dismiss</span>
+              <span class="terminal-hint-right" id="hero-match-count"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick prompt switcher -->
+        <div class="preset-bar" role="group" aria-label="Try sample commands">
+          <span class="preset-label">Try</span>
+          <button type="button" class="preset-chip is-active" data-cmd="git " id="preset-git">git</button>
+          <button type="button" class="preset-chip" data-cmd="docker " id="preset-docker">docker</button>
+          <button type="button" class="preset-chip" data-cmd="ros2 " id="preset-ros2">ros2</button>
+          <button type="button" class="preset-chip" data-cmd="cargo " id="preset-cargo">cargo</button>
+          <button type="button" class="preset-chip" data-cmd="uv " id="preset-uv">uv</button>
+          <button type="button" class="preset-chip" data-cmd="gh " id="preset-gh">gh</button>
+          <button type="button" class="preset-chip" data-cmd="nudge " id="preset-nudge">nudge</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Chapter 1: Overview & Principles -->
+    <section class="section section-white" id="overview">
+      <div class="container">
+        <div class="section-header reveal">
+          <h2 class="section-title">Right at the cursor.<br>Never in the way.</h2>
+          <p class="section-lead">
+            Nudge runs your existing bash or zsh shell inside a lightweight pseudo-terminal,
+            reads your command line in real time, and draws suggestions precisely where you are looking.
+          </p>
+        </div>
+
+        <!-- Calm three-part architectural flow -->
+        <div class="arch-flow reveal" aria-label="How Nudge works">
+          <div class="arch-step">
+            <span class="arch-index">01</span>
+            <h3>Your real shell</h3>
+            <p>Keep your aliases, prompts, keybindings, and plugins. Nudge wraps bash 4.4+ or zsh via a single shell init line.</p>
+          </div>
+          <div class="arch-connector" aria-hidden="true">→</div>
+          <div class="arch-step">
+            <span class="arch-index">02</span>
+            <h3>Live PTY inspection</h3>
+            <p>Parses screen state through <code>vt100</code>, ranks subcommands, flags, files, branches, and dynamic values with fuzzy matching.</p>
+          </div>
+          <div class="arch-connector" aria-hidden="true">→</div>
+          <div class="arch-step">
+            <span class="arch-index">03</span>
+            <h3>Instant overlay</h3>
+            <p>Opens below the cursor — or above it near the bottom edge — paired with a side documentation card pulled from specs and <code>man</code>.</p>
+          </div>
+        </div>
+
+        <hr class="hairline">
+
+        <div class="feature-grid reveal">
+          <article class="feature-item">
+            <h3>Fuzzy when you rush</h3>
+            <p>Type partial fragments and watch matching characters highlight inline. Prefer strict prefix matching? Run <code>nudge config fuzzy off</code>.</p>
+          </article>
+          <article class="feature-item">
+            <h3>Docs beside every choice</h3>
+            <p>As you move through flags or subcommands, the side card reveals rich descriptions and man page details before you press Enter.</p>
+          </article>
+          <article class="feature-item">
+            <h3>Safe by default</h3>
+            <p>Runs locally under your account with timeout-guarded generators and TTL caching. Toggle instantly with <code>nudge off</code> and <code>nudge on</code>.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Chapter 2: Dark Studio Theme & Icon Showcase -->
+    <section class="section section-dark" id="themes">
+      <div class="container">
+        <div class="section-header section-header-center reveal">
+          <h2 class="section-title">Looks native to every terminal.</h2>
+          <p class="section-lead">
+            Exact truecolor palettes crafted for high contrast and long sessions.
+            Switch themes or icon styles in a single command.
+          </p>
+        </div>
+
+        <!-- Apple-style segmented controls -->
+        <div class="controls-row reveal">
+          <div class="segmented" role="tablist" aria-label="Color theme preview" id="theme-switcher">
+            <button type="button" class="seg-btn is-active" role="tab" aria-selected="true" data-preview-theme="dark" id="theme-btn-dark">Dark</button>
+            <button type="button" class="seg-btn" role="tab" aria-selected="false" data-preview-theme="light" id="theme-btn-light">Light</button>
+            <button type="button" class="seg-btn" role="tab" aria-selected="false" data-preview-theme="monokai" id="theme-btn-monokai">Monokai</button>
+            <button type="button" class="seg-btn" role="tab" aria-selected="false" data-preview-theme="transparent" id="theme-btn-transparent">Transparent</button>
+          </div>
+
+          <div class="segmented segmented-subtle" role="tablist" aria-label="Icon style preview" id="icon-switcher">
+            <button type="button" class="seg-btn is-active" role="tab" aria-selected="true" data-preview-icon="badge" id="icon-btn-badge">Badge</button>
+            <button type="button" class="seg-btn" role="tab" aria-selected="false" data-preview-icon="nerd" id="icon-btn-nerd">Nerd</button>
+            <button type="button" class="seg-btn" role="tab" aria-selected="false" data-preview-icon="ascii" id="icon-btn-ascii">ASCII</button>
+            <button type="button" class="seg-btn" role="tab" aria-selected="false" data-preview-icon="none" id="icon-btn-none">None</button>
+          </div>
+        </div>
+
+        <div class="theme-stage reveal">
+          <div class="theme-preview-window" id="theme-preview-window" data-theme="dark">
+            <div class="preview-backdrop" aria-hidden="true"></div>
+            <div class="preview-inner">
+              <div class="preview-prompt">
+                <span class="preview-dir">~/workspace</span>
+                <span class="preview-sym">›</span>
+                <span>docker </span><span class="preview-cursor" aria-hidden="true"></span>
+              </div>
+              <div class="nudge-overlay">
+                <div class="nudge-panel" id="theme-popup-list"></div>
+                <aside class="nudge-doc" id="theme-doc-card"></aside>
+              </div>
+            </div>
+          </div>
+
+          <div class="inline-cmd-bar">
+            <code id="theme-cli-command">nudge theme dark</code>
+            <button type="button" class="copy-btn" data-copy-target="theme-cli-command" id="copy-theme-cmd" aria-label="Copy theme command">
+              Copy
+            </button>
+          </div>
+          <p class="theme-note">
+            Nudge also bundles <code>SymbolsNerdFontMono-Regular.ttf</code> during source installs so rounded selection caps render cleanly out of the box.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Chapter 3: Specs & Custom Completions -->
+    <section class="section section-alt" id="specs">
+      <div class="container">
+        <div class="section-header reveal">
+          <h2 class="section-title">45 commands ready.<br>Yours in four lines.</h2>
+          <p class="section-lead">
+            Ten modular spec files are compiled directly into the binary at build time.
+            For everything else, Nudge falls back to system <code>man</code> pages or your own readable spec file.
+          </p>
+        </div>
+
+        <!-- Category tabs -->
+        <div class="spec-tabs reveal" role="tablist" aria-label="Filter built-in command specs">
+          <button type="button" class="spec-tab is-active" role="tab" aria-selected="true" data-cat="all" id="spec-tab-all">All (45)</button>
+          <button type="button" class="spec-tab" role="tab" aria-selected="false" data-cat="dev" id="spec-tab-dev">Git &amp; Dev</button>
+          <button type="button" class="spec-tab" role="tab" aria-selected="false" data-cat="cloud" id="spec-tab-cloud">Containers &amp; Cloud</button>
+          <button type="button" class="spec-tab" role="tab" aria-selected="false" data-cat="lang" id="spec-tab-lang">Rust &amp; Python</button>
+          <button type="button" class="spec-tab" role="tab" aria-selected="false" data-cat="ros" id="spec-tab-ros">ROS 2</button>
+          <button type="button" class="spec-tab" role="tab" aria-selected="false" data-cat="system" id="spec-tab-system">System</button>
+          <button type="button" class="spec-tab" role="tab" aria-selected="false" data-cat="core" id="spec-tab-core">Coreutils</button>
+        </div>
+
+        <div class="spec-wall reveal" id="spec-wall" aria-live="polite"></div>
+
+        <!-- Custom spec example -->
+        <div class="spec-split reveal">
+          <div class="spec-split-copy">
+            <h3>Write your own completions</h3>
+            <p>
+              Create <code>~/.config/nudge/mine.spec</code> with simple indentation, dynamic shell generators,
+              and snippet shortcuts where the cursor lands right at <code>|</code>.
+            </p>
+            <p class="spec-warning">
+              Generators run as shell commands under your account, so only use specs you trust.
+            </p>
+          </div>
+
+          <div class="code-card">
+            <div class="code-card-head">
+              <span class="code-filename">~/.config/nudge/mine.spec</span>
+              <button type="button" class="copy-btn" data-copy-target="mine-spec-code" id="copy-spec-btn">Copy</button>
+            </div>
+            <pre><code id="mine-spec-code"><span class="tok-var">@env</span> = ls ~/envs
+<span class="tok-cmd">deploy</span> <span class="tok-dim">: My tool</span>
+ <span class="tok-short">!push prod --tag '|'</span> <span class="tok-dim">: Shortcut, cursor lands at |</span>
+ push <span class="tok-var">@env</span> <span class="tok-dim">: Deploy</span></code></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Chapter 4: Minimal Spec Numbers -->
+    <section class="section section-white stats-section">
+      <div class="container">
+        <div class="stats-grid reveal">
+          <div class="stat-item">
+            <div class="stat-num">2</div>
+            <div class="stat-label">Rust dependencies</div>
+            <div class="stat-sub"><code>libc</code> and <code>vt100</code> only</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-num">45</div>
+            <div class="stat-label">Built-in specs</div>
+            <div class="stat-sub">Compiled into one binary</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-num">100%</div>
+            <div class="stat-label">Local &amp; offline</div>
+            <div class="stat-sub">No telemetry, no cloud</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-num">Apache-2.0</div>
+            <div class="stat-label">Open source</div>
+            <div class="stat-sub">Free to audit &amp; extend</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Chapter 5: Download & Install -->
+    <section class="section section-alt download-section" id="download">
+      <div class="container">
+        <div class="download-card reveal">
+          <img src="assets/nudge-icon.png" alt="Nudge app icon" width="84" height="84" class="download-icon">
+
+          <h2 class="download-title">Get Nudge for Linux.</h2>
+          <p class="download-meta" id="release-meta">
+            bash 4.4+ &amp; zsh · Linux (x86_64) · Apache-2.0 License
+          </p>
+
+          <div class="download-cta-row">
+            <a
+              href="https://github.com/SciNoLimits/Nudge/releases"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-primary btn-lg"
+              id="primary-download-btn"
+            >
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 3v12"/>
+                <path d="m7 10 5 5 5-5"/>
+                <path d="M5 21h14"/>
+              </svg>
+              <span id="primary-download-text">Download from Releases</span>
+            </a>
+            <a
+              href="https://github.com/SciNoLimits/Nudge"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-secondary btn-lg"
+              id="source-github-btn"
+            >
+              Browse Source
+            </a>
+          </div>
+          <p class="release-status" id="release-status" aria-live="polite"></p>
+
+          <!-- Segmented Install Tabs -->
+          <div class="install-switcher">
+            <div class="segmented segmented-light" role="tablist" aria-label="Installation method">
+              <button type="button" class="seg-btn is-active" role="tab" aria-selected="true" data-install="source" id="install-tab-source">From Source</button>
+              <button type="button" class="seg-btn" role="tab" aria-selected="false" data-install="deb" id="install-tab-deb">Debian / Ubuntu (.deb)</button>
+              <button type="button" class="seg-btn" role="tab" aria-selected="false" data-install="manage" id="install-tab-manage">Manage</button>
+            </div>
+
+            <div class="install-panel is-active" id="install-panel-source" role="tabpanel" aria-labelledby="install-tab-source">
+              <div class="cmd-box">
+                <code id="cmd-source">git clone https://github.com/SciNoLimits/Nudge.git &amp;&amp; cd Nudge &amp;&amp; sh install.sh</code>
+                <button type="button" class="copy-btn" data-copy-target="cmd-source" id="copy-cmd-source">Copy</button>
+              </div>
+              <p class="install-note">Requires Cargo / Rust toolchain. Installs to <code>~/.local/bin/nudge</code>, copies the Nerd Font if needed, and runs <code>nudge setup</code>. Open a new terminal to start.</p>
+            </div>
+
+            <div class="install-panel" id="install-panel-deb" role="tabpanel" aria-labelledby="install-tab-deb" hidden>
+              <div class="cmd-box">
+                <code id="cmd-deb">sudo apt install ./nudge_*_amd64.deb &amp;&amp; nudge setup</code>
+                <button type="button" class="copy-btn" data-copy-target="cmd-deb" id="copy-cmd-deb">Copy</button>
+              </div>
+              <p class="install-note">Download the latest <code>.deb</code> asset from <a href="https://github.com/SciNoLimits/Nudge/releases" target="_blank" rel="noopener noreferrer">GitHub Releases</a>, then run the command above and open a new terminal.</p>
+            </div>
+
+            <div class="install-panel" id="install-panel-manage" role="tabpanel" aria-labelledby="install-tab-manage" hidden>
+              <div class="cmd-box">
+                <code id="cmd-manage">nudge doctor &amp;&amp; nudge config</code>
+                <button type="button" class="copy-btn" data-copy-target="cmd-manage" id="copy-cmd-manage">Copy</button>
+              </div>
+              <p class="install-note">To disable temporarily: <code>nudge off</code> / <code>nudge on</code>. To uninstall cleanly: <code>nudge setup --remove</code>, then remove the binary or package.</p>
+            </div>
+          </div>
+
+          <!-- Keycap Shortcuts Reference -->
+          <div class="shortcuts-strip" aria-label="Keyboard shortcuts">
+            <div class="shortcut-cell">
+              <div class="shortcut-keys"><kbd>Tab</kbd> <span class="or">or</span> <kbd>Enter</kbd></div>
+              <span class="shortcut-desc">Insert selected row</span>
+            </div>
+            <div class="shortcut-cell">
+              <div class="shortcut-keys"><kbd>↑</kbd> <kbd>↓</kbd></div>
+              <span class="shortcut-desc">Move selection</span>
+            </div>
+            <div class="shortcut-cell">
+              <div class="shortcut-keys"><kbd>Esc</kbd></div>
+              <span class="shortcut-desc">Dismiss popup</span>
+            </div>
+            <div class="shortcut-cell">
+              <div class="shortcut-keys"><kbd>Esc</kbd> <span class="or">then</span> <kbd>Enter</kbd></div>
+              <span class="shortcut-desc">Always run command</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="assets/nudge-logo.svg" alt="" width="18" height="18">
+        <span>Nudge</span>
+        <span class="footer-dot">·</span>
+        <span>Built by <a href="https://github.com/SciNoLimits" target="_blank" rel="noopener noreferrer">SciNoLimits</a></span>
+      </div>
+
+      <div class="footer-links">
+        <a href="https://github.com/SciNoLimits/Nudge" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/SciNoLimits/Nudge/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+        <a href="https://github.com/SciNoLimits/Nudge/issues" target="_blank" rel="noopener noreferrer">Issues</a>
+        <a href="https://github.com/SciNoLimits/Nudge/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">Apache-2.0</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
