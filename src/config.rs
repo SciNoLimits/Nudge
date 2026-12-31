@@ -6,7 +6,7 @@ pub const KEYS: [&str; 6] = ["theme", "icons", "rows", "width", "desc", "fuzzy"]
 
 impl Config {
     pub fn load() -> Config {
-        let mut c = Config { theme: "dark".into(), icons: "badge".into(), rows: 8, width: 72, desc: true, fuzzy: true };
+        let mut c = Config { theme: "dark".into(), icons: "nerd".into(), rows: 8, width: 72, desc: true, fuzzy: true };
         for line in fs::read_to_string(config_dir().join("config")).unwrap_or_default().lines() {
             if let Some((k, v)) = line.split_once('=') { let _ = c.set(k.trim(), v.trim()); }
         }

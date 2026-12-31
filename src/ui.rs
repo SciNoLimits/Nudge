@@ -1,22 +1,13 @@
-// Rounded box-drawing characters
-pub const TL: char = '╭';
-pub const TR: char = '╮';
-pub const BL: char = '╰';
-pub const BR: char = '╯';
-pub const H: char = '─';
-pub const V: char = '│';
-pub const THUMB: char = '┃';
-
 use crate::config::Config;
 use crate::engine::{Item, Kind};
 
 type Rgb = (u8, u8, u8);
 
 struct Theme {
-    bg: Rgb,
+    bg: Option<Rgb>,
     border: Rgb,
     fg: Rgb,
-    sel_bg: Rgb,
+    sel_bg: Option<Rgb>,
     sel_fg: Rgb,
     sel_hint: Rgb,
     dim: Rgb,
@@ -25,13 +16,24 @@ struct Theme {
     scroll_thumb: Rgb,
 }
 
-fn palette(theme: &str) -> Theme {
-    match theme {
+fn fg_rgb((r, g, b): Rgb) -> String {
+    format!("\x1b[38;2;{r};{g};{b}m")
+}
+
+fn bg_opt(c: Option<Rgb>) -> String {
+    match c {
+        Some((r, g, b)) => format!("\x1b[48;2;{r};{g};{b}m"),
+        None => "\x1b[49m".to_string(),
+    }
+}
+
+fn palette(name: &str) -> Theme {
+    match name {
         "light" => Theme {
-            bg: (243, 243, 243),
+            bg: Some((243, 243, 243)),
             border: (180, 184, 190),
             fg: (36, 39, 44),
-            sel_bg: (0, 122, 255),
+            sel_bg: Some((0, 122, 255)),
             sel_fg: (255, 255, 255),
             sel_hint: (224, 240, 255),
             dim: (110, 114, 120),
@@ -40,10 +42,10 @@ fn palette(theme: &str) -> Theme {
             scroll_thumb: (150, 155, 162),
         },
         "monokai" => Theme {
-            bg: (39, 40, 34),
+            bg: Some((39, 40, 34)),
             border: (95, 96, 86),
             fg: (248, 248, 242),
-            sel_bg: (102, 217, 239),
+            sel_bg: Some((102, 217, 239)),
             sel_fg: (20, 22, 24),
             sel_hint: (39, 40, 34),
             dim: (145, 142, 124),
@@ -51,12 +53,23 @@ fn palette(theme: &str) -> Theme {
             scroll_track: (52, 53, 45),
             scroll_thumb: (125, 122, 104),
         },
+        "transparent" => Theme {
+            bg: None,
+            border: (95, 100, 110),
+            fg: (242, 242, 247),
+            sel_bg: Some((10, 132, 255)),
+            sel_fg: (255, 255, 255),
+            sel_hint: (215, 235, 255),
+            dim: (142, 142, 147),
+            match_fg: (100, 210, 255),
+            scroll_track: (70, 72, 78),
+            scroll_thumb: (135, 140, 150),
+        },
         _ => Theme {
-            // Apple Dark / elevated charcoal
-            bg: (28, 28, 30),
+            bg: Some((28, 28, 30)),
             border: (72, 72, 78),
-            fg: (245, 245, 247),
-            sel_bg: (10, 132, 255),
+            fg: (242, 242, 247),
+            sel_bg: Some((10, 132, 255)),
             sel_fg: (255, 255, 255),
             sel_hint: (215, 235, 255),
             dim: (142, 142, 147),
@@ -67,26 +80,19 @@ fn palette(theme: &str) -> Theme {
     }
 }
 
-fn fg_rgb((r, g, b): Rgb) -> String {
-    format!("\x1b[38;2;{r};{g};{b}m")
-}
-fn bg_rgb((r, g, b): Rgb) -> String {
-    format!("\x1b[48;2;{r};{g};{b}m")
-}
-
 fn badge(kind: Kind, set: &str) -> (&'static str, Rgb) {
     let (nerd, unicode, ascii, color) = match kind {
-        Kind::Cmd     => ("\u{ea8c}", "⬡", "$", (177, 128, 215)), // nf-cod-symbol_method / purple
-        Kind::Sub     => ("\u{eb51}", "⬡", "$", (177, 128, 215)), // nf-cod-symbol_function / purple
-        Kind::Flag    => ("\u{f024}", "◈", "?", (117, 190, 255)), // nf-fa-flag / blue
-        Kind::Short   => ("\u{eb66}", "ϟ", "!", (238, 157, 40)),  // nf-cod-zap / amber
-        Kind::File    => ("\u{ea7b}", "≡", "f", (117, 190, 255)), // nf-cod-file / sky blue
-        Kind::Dir     => ("\u{ea83}", "▸", "d", (220, 182, 122)), // nf-cod-folder / folder tan
-        Kind::Branch  => ("\u{e725}", "⎇", "b", (241, 76, 76)),   // nf-dev-git_branch / git orange-red
-        Kind::Current => ("\u{f005}", "★", "*", (204, 167, 0)),   // nf-fa-star / gold
-        Kind::Target  => ("\u{f04fe}", "◎", "t", (244, 135, 113)), // nf-md-target / coral
-        Kind::Value   => ("\u{ea71}", "●", "v", (78, 201, 176)),  // nf-cod-symbol_enum_member / teal
-        Kind::Var     => ("\u{ea88}", "$", "$", (78, 201, 176)),  // nf-cod-symbol_variable / teal
+        Kind::Cmd => ("\u{ea8c}", "⬡", "$", (177, 128, 215)),
+        Kind::Sub => ("\u{eb51}", "⬡", "$", (177, 128, 215)),
+        Kind::Flag => ("\u{f024}", "◈", "?", (117, 190, 255)),
+        Kind::Short => ("\u{eb66}", "ϟ", "!", (238, 157, 40)),
+        Kind::File => ("\u{ea7b}", "≡", "f", (117, 190, 255)),
+        Kind::Dir => ("\u{ea83}", "▸", "d", (220, 182, 122)),
+        Kind::Branch => ("\u{e725}", "⎇", "b", (241, 76, 76)),
+        Kind::Current => ("\u{f005}", "★", "*", (204, 167, 0)),
+        Kind::Target => ("\u{f04fe}", "◎", "t", (244, 135, 113)),
+        Kind::Value => ("\u{ea71}", "●", "v", (78, 201, 176)),
+        Kind::Var => ("\u{ea88}", "$", "$", (78, 201, 176)),
     };
     let icon = match set {
         "nerd" => nerd,
@@ -170,12 +176,27 @@ fn wrap_text(s: &str, width: usize, max_lines: usize) -> Vec<String> {
     lines
 }
 
-/// Text before the name, in columns (1 left border + icon width).
+/// Text before the name, in columns (1 left margin + icon width).
 pub fn gutter(cfg: &Config) -> usize {
     if cfg.icons == "none" { 2 } else { 4 }
 }
 
-/// Returns the main list panel width and one styled string per line (including top/bottom borders).
+/// Thin rounded outline drawn on the terminal's own background, so the
+/// corners stay round with any font and theme.
+fn card_caps(width: usize, t: &Theme) -> (String, String) {
+    let line = "\u{2500}".repeat(width.saturating_sub(2));
+    let fg = fg_rgb(t.border);
+    (
+        format!("\x1b[0;49m{fg}\u{256d}{line}\u{256e}\x1b[0m"),
+        format!("\x1b[0;49m{fg}\u{2570}{line}\u{256f}\x1b[0m"),
+    )
+}
+
+fn side(t: &Theme) -> String {
+    format!("\x1b[0;49m{}\u{2502}\x1b[0m", fg_rgb(t.border))
+}
+
+/// Returns the main list panel width and one styled string per line.
 pub fn panel(
     items: &[Item],
     hints: &[String],
@@ -238,22 +259,26 @@ pub fn panel(
         0
     };
 
-    let h_bar = H.to_string().repeat(inner);
-    // Use default terminal bg on the outer border cells so there is no boxy outer slab
-    let border_style = format!("\x1b[0m\x1b[49m{}", fg_rgb(t.border));
+    let (top_cap, bot_cap) = card_caps(width, &t);
     let mut out = Vec::with_capacity(rows + 2);
-    out.push(format!("{border_style}{TL}{h_bar}{TR}\x1b[0m"));
+    out.push(top_cap);
 
-    let icon_cols = if cfg.icons == "none" { 1 } else { 3 }; // " " or " X "
+    let icon_cols = if cfg.icons == "none" { 1 } else { 3 };
     let scroll_cols = if has_scroll { 1 } else { 0 };
-    let content_w = inner.saturating_sub(icon_cols + scroll_cols + 1); // 1 right padding col
+    let content_w = inner.saturating_sub(icon_cols + scroll_cols + 1);
+
+    let card_bg = bg_opt(t.bg);
 
     for (idx, (n, i)) in items.iter().enumerate().skip(top).take(rows).enumerate() {
         let selected = n == sel;
-        let row_bg = if selected { t.sel_bg } else { t.bg };
+        let row_bg = if selected {
+            bg_opt(t.sel_bg)
+        } else {
+            card_bg.clone()
+        };
         let row_fg = if selected { t.sel_fg } else { t.fg };
 
-        let mut line = format!("{border_style}{V}{}{}", bg_rgb(row_bg), fg_rgb(row_fg));
+        let mut line = format!("{}{row_bg}{}", side(&t), fg_rgb(row_fg));
 
         if cfg.icons != "none" {
             let (glyph, icon_color) = badge(i.kind, &cfg.icons);
@@ -267,7 +292,6 @@ pub fn panel(
         let name_chars: Vec<char> = name.chars().collect();
         let hint_str = hints.get(n).map(String::as_str).unwrap_or("");
 
-        // Reserve space for hint if it fits
         let max_hint = if !hint_str.is_empty() && content_w > 8 {
             hint_str.chars().count().min(content_w / 2)
         } else {
@@ -279,6 +303,9 @@ pub fn panel(
             content_w
         };
 
+        if selected {
+            line.push_str("\x1b[1m");
+        }
         let shown_name = fit(&name, name_chars.len().min(name_cap));
         for (k, c) in shown_name.chars().enumerate() {
             if i.hits.contains(&(k + skip)) && !selected {
@@ -290,6 +317,9 @@ pub fn panel(
             } else {
                 line.push(c);
             }
+        }
+        if selected {
+            line.push_str("\x1b[22m");
         }
 
         let used_name = shown_name.chars().count();
@@ -304,24 +334,25 @@ pub fn panel(
             line.push_str(&" ".repeat(remaining));
         }
 
-        // Right inner padding + optional scrollbar track/thumb
         if has_scroll {
             let is_thumb = idx >= thumb_start && idx < thumb_start + thumb_len;
             let (sc, glyph) = if is_thumb {
-                (t.scroll_thumb, THUMB)
+                (t.scroll_thumb, '┃')
             } else {
-                (t.scroll_track, V)
+                (t.scroll_track, '│')
             };
-            line += &format!(" {}{glyph}", fg_rgb(sc));
+            let sc_fg = if selected { t.sel_fg } else { sc };
+            line += &format!("{row_bg} {}{glyph}", fg_rgb(sc_fg));
         } else {
-            line.push(' ');
+            line += &format!("{row_bg} ");
         }
 
-        line += &format!("{border_style}{V}\x1b[0m");
+
+        line += &side(&t);
         out.push(line);
     }
 
-    out.push(format!("{border_style}{BL}{h_bar}{BR}\x1b[0m"));
+    out.push(bot_cap);
     (width, out)
 }
 
@@ -341,7 +372,7 @@ fn kind_label(kind: Kind) -> &'static str {
     }
 }
 
-/// Builds the side documentation box for the selected item.
+/// Builds the side documentation card for the selected item.
 pub fn doc_card(
     item: &Item,
     hint: &str,
@@ -353,12 +384,13 @@ pub fn doc_card(
     if max_width < 22 || max_rows < 4 {
         return None;
     }
-    let t = palette(&cfg.theme);
-    let title = item.value.replace('|', "msg");
 
+    let t = palette(&cfg.theme);
+    let use_nerd = cfg.icons == "nerd";
+    let title = item.value.replace('|', "msg");
     let card_w = max_width.min(58);
     let inner = card_w - 2;
-    let text_w = inner.saturating_sub(2); // 1 left space + 1 right space
+    let text_w = inner.saturating_sub(2);
 
     let body = if rich_desc.trim().is_empty() {
         "No additional documentation available.".to_string()
@@ -368,25 +400,24 @@ pub fn doc_card(
             .filter(|c| !c.is_control() || *c == '\n')
             .collect()
     };
-
     let body_lines = wrap_text(&body, text_w, max_rows.saturating_sub(4).max(1));
-    let h_bar = H.to_string().repeat(inner);
-    let border_style = format!("\x1b[0m{}{}", bg_rgb(t.bg), fg_rgb(t.border));
+
+    let (top_cap, bot_cap) = card_caps(card_w, &t);
     let mut out = Vec::with_capacity(body_lines.len() + 4);
+    let card_bg = bg_opt(t.bg);
+    let l_edge = format!("{}{card_bg}", side(&t));
+    let r_edge = side(&t);
+    out.push(top_cap);
 
-    // 1. Top rounded border
-    out.push(format!("{border_style}{TL}{h_bar}{TR}\x1b[0m"));
-
-    // 2. Title row: " " + title (padded to inner - 4) + " × " == inner cells
+    let close_glyph = if use_nerd { "\u{f00d}" } else { "×" };
     let title_w = inner.saturating_sub(4);
     let header_title = fit(&title, title_w);
     out.push(format!(
-        "{border_style}{V}{} \x1b[1m{header_title}\x1b[22m {}× {border_style}{V}\x1b[0m",
-        bg_rgb(t.bg) + &fg_rgb(t.match_fg),
+        "{l_edge}{} \x1b[1m{header_title}\x1b[22m {}{close_glyph} {r_edge}",
+        fg_rgb(t.match_fg),
         fg_rgb(t.dim),
     ));
 
-    // 3. Subtitle row: " " + meta (padded to text_w) + " " == inner cells
     let meta = if hint.is_empty() {
         kind_label(item.kind).to_string()
     } else {
@@ -394,20 +425,14 @@ pub fn doc_card(
     };
     let meta_fit = fit(&meta, text_w);
     out.push(format!(
-        "{border_style}{V}{}\x1b[3m {meta_fit} \x1b[23m{border_style}{V}\x1b[0m",
-        bg_rgb(t.bg) + &fg_rgb(t.dim),
+        "{l_edge}{}\x1b[3m {meta_fit} \x1b[23m{r_edge}",
+        fg_rgb(t.dim),
     ));
 
-    // 4. Wrapped multi-line documentation
     for wline in body_lines {
-        out.push(format!(
-            "{border_style}{V}{} {wline} {border_style}{V}\x1b[0m",
-            bg_rgb(t.bg) + &fg_rgb(t.fg),
-        ));
+        out.push(format!("{l_edge}{} {wline} {r_edge}", fg_rgb(t.fg)));
     }
 
-    // 5. Bottom rounded border
-    out.push(format!("{border_style}{BL}{h_bar}{BR}\x1b[0m"));
-
+    out.push(bot_cap);
     Some((card_w, out))
 }
