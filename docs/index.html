@@ -832,19 +832,10 @@
                                 aria-labelledby="install-tab-apt"
                             >
                                 <div class="cmd-box cmd-box-multiline">
-                                    <code id="cmd-apt"
-                                        >curl -fsSL
-                                        https://scinolimits.github.io/Nudge/public.key
-                                        | sudo gpg --dearmor --yes -o
-                                        /usr/share/keyrings/nudge.gpg echo "deb
-                                        [arch=amd64
-                                        signed-by=/usr/share/keyrings/nudge.gpg]
-                                        https://scinolimits.github.io/Nudge
-                                        stable main" | sudo tee
-                                        /etc/apt/sources.list.d/nudge.list sudo
-                                        apt update &amp;&amp; sudo apt install
-                                        nudge nudge setup</code
-                                    >
+                                    <pre><code id="cmd-apt">curl -fsSL https://scinolimits.github.io/Nudge/public.key | sudo gpg --dearmor --yes -o /usr/share/keyrings/nudge.gpg
+echo "deb [arch=amd64 signed-by=/usr/share/keyrings/nudge.gpg] https://scinolimits.github.io/Nudge stable main" | sudo tee /etc/apt/sources.list.d/nudge.list
+sudo apt update &amp;&amp; sudo apt install nudge
+nudge setup</code></pre>
                                     <button
                                         type="button"
                                         class="copy-btn"

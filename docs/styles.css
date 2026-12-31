@@ -1370,17 +1370,29 @@ pre {
 }
 
 .cmd-box.cmd-box-multiline {
+  display: flex;
   align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.cmd-box.cmd-box-multiline pre {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
 }
 
 .cmd-box.cmd-box-multiline code {
-  white-space: pre-wrap;
-  word-break: break-word;
-  line-height: 1.65;
+  display: block;
+  white-space: pre;
+  overflow-x: auto;
+  line-height: 1.7;
   text-align: left;
   flex: 1;
   min-width: 0;
 }
+
 
 .install-note {
   margin: 12px 4px 0;
