@@ -55,14 +55,14 @@ fn palette(name: &str) -> Theme {
         },
         "transparent" => Theme {
             bg: None,
-            border: (95, 100, 110),
+            border: (68, 68, 74),
             fg: (242, 242, 247),
             sel_bg: Some((10, 132, 255)),
             sel_fg: (255, 255, 255),
             sel_hint: (215, 235, 255),
             dim: (142, 142, 147),
             match_fg: (100, 210, 255),
-            scroll_track: (70, 72, 78),
+            scroll_track: (38, 38, 42),
             scroll_thumb: (135, 140, 150),
         },
         _ => Theme {
@@ -83,7 +83,7 @@ fn palette(name: &str) -> Theme {
 fn badge(kind: Kind, set: &str) -> (&'static str, Rgb) {
     let (nerd, unicode, ascii, color) = match kind {
         Kind::Cmd => ("\u{ea8c}", "⬡", "$", (177, 128, 215)),
-        Kind::Sub => ("\u{eb51}", "⬡", "$", (177, 128, 215)),
+        Kind::Sub => ("\u{ea8c}", "⬡", "$", (177, 128, 215)),
         Kind::Flag => ("\u{f024}", "◈", "?", (117, 190, 255)),
         Kind::Short => ("\u{eb66}", "ϟ", "!", (238, 157, 40)),
         Kind::File => ("\u{ea7b}", "≡", "f", (117, 190, 255)),
@@ -176,9 +176,9 @@ fn wrap_text(s: &str, width: usize, max_lines: usize) -> Vec<String> {
     lines
 }
 
-/// Text before the name, in columns (1 left margin + icon width).
+/// Text before the name, in columns (border + margin + cap + icon width).
 pub fn gutter(cfg: &Config) -> usize {
-    if cfg.icons == "none" { 2 } else { 4 }
+    if cfg.icons == "none" { 3 } else { 6 }
 }
 
 /// Thin rounded outline drawn on the terminal's own background, so the
@@ -206,6 +206,7 @@ pub fn panel(
     cols: usize,
 ) -> (usize, Vec<String>) {
     let t = palette(&cfg.theme);
+    let use_nerd = cfg.icons == "nerd";
     let rows = rows.min(items.len()).max(1);
     let top = sel.saturating_sub(rows - 1);
 
@@ -244,7 +245,7 @@ pub fn panel(
 
     let g = gutter(cfg);
     let limit = cfg.width.min(cols.saturating_sub(2)).max(24);
-    let width = (longest + g + 3).max(32).min(limit);
+    let width = (longest + g + 5).max(40).min(limit);
     let inner = width - 2;
 
     let has_scroll = items.len() > rows;
@@ -260,38 +261,44 @@ pub fn panel(
     };
 
     let (top_cap, bot_cap) = card_caps(width, &t);
-    let mut out = Vec::with_capacity(rows + 2);
+    let card_bg = bg_opt(t.bg);
+    let edge = side(&t);
+    let blank = format!("{edge}{card_bg}{}{edge}", " ".repeat(inner));
+
+    // Top cap, rows, bottom padding, bottom cap.
+    let mut out = Vec::with_capacity(rows + 3);
     out.push(top_cap);
 
-    let icon_cols = if cfg.icons == "none" { 1 } else { 3 };
-    let scroll_cols = if has_scroll { 1 } else { 0 };
-    let content_w = inner.saturating_sub(icon_cols + scroll_cols + 1);
-
-    let card_bg = bg_opt(t.bg);
+    // margin + left cap + icon + content + right cap + scroll column
+    let icon_cols = if cfg.icons == "none" { 0 } else { 4 };
+    let content_w = inner.saturating_sub(icon_cols + 4);
 
     for (idx, (n, i)) in items.iter().enumerate().skip(top).take(rows).enumerate() {
         let selected = n == sel;
-        let row_bg = if selected {
-            bg_opt(t.sel_bg)
-        } else {
-            card_bg.clone()
-        };
+        let sel_bg = if selected { t.sel_bg } else { None };
+        let row_bg = if selected { bg_opt(t.sel_bg) } else { card_bg.clone() };
         let row_fg = if selected { t.sel_fg } else { t.fg };
+        // Rounded ends of the selection bar (need a Nerd Font).
+        let cap = |glyph: char| match sel_bg {
+            Some(c) if use_nerd => format!("{card_bg}{}{glyph}", fg_rgb(c)),
+            _ => format!("{row_bg} "),
+        };
 
-        let mut line = format!("{}{row_bg}{}", side(&t), fg_rgb(row_fg));
+        let mut line = format!(
+            "{edge}{card_bg} {}{row_bg}{}",
+            cap('\u{e0b6}'),
+            fg_rgb(row_fg)
+        );
 
         if cfg.icons != "none" {
             let (glyph, icon_color) = badge(i.kind, &cfg.icons);
-            let ic = if selected { t.sel_fg } else { icon_color };
-            line += &format!(" {}{glyph} {}", fg_rgb(ic), fg_rgb(row_fg));
-        } else {
-            line.push(' ');
+            let ic = if selected { (222, 196, 255) } else { icon_color };
+            line += &format!("{}{glyph} {}  ", fg_rgb(ic), fg_rgb(row_fg));
         }
 
         let (skip, name) = label(i);
-        let name_chars: Vec<char> = name.chars().collect();
+        let name_len = name.chars().count();
         let hint_str = hints.get(n).map(String::as_str).unwrap_or("");
-
         let max_hint = if !hint_str.is_empty() && content_w > 8 {
             hint_str.chars().count().min(content_w / 2)
         } else {
@@ -306,7 +313,7 @@ pub fn panel(
         if selected {
             line.push_str("\x1b[1m");
         }
-        let shown_name = fit(&name, name_chars.len().min(name_cap));
+        let shown_name = fit(&name, name_len.min(name_cap));
         for (k, c) in shown_name.chars().enumerate() {
             if i.hits.contains(&(k + skip)) && !selected {
                 line += &format!(
@@ -322,36 +329,31 @@ pub fn panel(
             line.push_str("\x1b[22m");
         }
 
-        let used_name = shown_name.chars().count();
-        let remaining = content_w.saturating_sub(used_name);
+        let remaining = content_w.saturating_sub(shown_name.chars().count());
         if max_hint > 0 && remaining >= 2 {
             let shown_hint = fit(hint_str, (remaining - 1).min(hint_str.chars().count()));
             let h_fg = if selected { t.sel_hint } else { t.dim };
-            let pad = remaining.saturating_sub(shown_hint.chars().count() + 1);
-            line.push_str(&" ".repeat(pad));
-            line += &format!(" {}{shown_hint}{}", fg_rgb(h_fg), fg_rgb(row_fg));
+            let pad = remaining - shown_hint.chars().count();
+            line += &format!("{}{}{shown_hint}", " ".repeat(pad), fg_rgb(h_fg));
         } else {
             line.push_str(&" ".repeat(remaining));
         }
 
+        line += &cap('\u{e0b4}');
+
+        // Slim scrollbar: bright thumb on a barely visible track.
         if has_scroll {
             let is_thumb = idx >= thumb_start && idx < thumb_start + thumb_len;
-            let (sc, glyph) = if is_thumb {
-                (t.scroll_thumb, '┃')
-            } else {
-                (t.scroll_track, '│')
-            };
-            let sc_fg = if selected { t.sel_fg } else { sc };
-            line += &format!("{row_bg} {}{glyph}", fg_rgb(sc_fg));
+            let c = if is_thumb { t.scroll_thumb } else { t.scroll_track };
+            line += &format!("{card_bg}{}▐", fg_rgb(c));
         } else {
-            line += &format!("{row_bg} ");
+            line += &format!("{card_bg} ");
         }
-
-
-        line += &side(&t);
+        line += &edge;
         out.push(line);
     }
 
+    out.push(blank);
     out.push(bot_cap);
     (width, out)
 }
@@ -409,11 +411,11 @@ pub fn doc_card(
     let r_edge = side(&t);
     out.push(top_cap);
 
-    let close_glyph = if use_nerd { "\u{f00d}" } else { "×" };
+    // let close_glyph = if use_nerd { "\u{f00d}" } else { "×" };
     let title_w = inner.saturating_sub(4);
     let header_title = fit(&title, title_w);
     out.push(format!(
-        "{l_edge}{} \x1b[1m{header_title}\x1b[22m {}{close_glyph} {r_edge}",
+        "{l_edge}{} \x1b[1m{header_title}\x1b[22m {} {r_edge}",
         fg_rgb(t.match_fg),
         fg_rgb(t.dim),
     ));
