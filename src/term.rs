@@ -154,22 +154,35 @@ impl Ui {
     fn erase(&mut self, out: &mut Vec<u8>) {
         if self.drawn.is_empty() { return }
         let s = self.screen.screen();
-        let rows: Vec<Vec<u8>> = s.rows_formatted(0, s.size().1).collect();
+        let (height, cols) = s.size();
+        let rows: Vec<Vec<u8>> = s.rows_formatted(0, cols).collect();
         out.extend_from_slice(b"\x1b7");
         for r in self.drawn.drain(..) {
-            out.extend_from_slice(format!("\x1b[{};1H\x1b[0m\x1b[2K", r + 1).as_bytes());
-            if let Some(row) = rows.get(r as usize) { out.extend_from_slice(row) }
+            if r >= height { continue }
+            out.extend_from_slice(format!("\x1b[{};1H\x1b[0m\x1b[49m\x1b[2K", r + 1).as_bytes());
+            if let Some(row) = rows.get(r as usize) {
+                out.extend_from_slice(row);
+                out.extend_from_slice(b"\x1b[0m\x1b[49m");
+            }
         }
-        out.extend_from_slice(b"\x1b[0m\x1b8");
+        out.extend_from_slice(b"\x1b[0m\x1b[49m\x1b8");
     }
+
 
     /// Draws below the cursor, or above it near the bottom, plus a side doc card when `details` is active.
     fn draw(&mut self, out: &mut Vec<u8>) {
+        self.drawn.clear();
         let Some(list) = self.list.as_ref().filter(|l| !l.items.is_empty()) else { return };
+        let screen = self.screen.screen();
+        if screen.alternate_screen() { return }
+
         let cfg = Config::load();
-        let (row, col) = self.screen.screen().cursor_position();
-        let (height, cols) = self.screen.screen().size();
-        let (below, above) = ((height - row - 1) as usize, row as usize);
+        let (row, col) = screen.cursor_position();
+        let (height, cols) = screen.size();
+        if height == 0 || cols == 0 || row >= height { return }
+
+        let below = (height - row).saturating_sub(1) as usize;
+        let above = row as usize;
 
         // +2 accounts for the top and bottom rounded borders
         let want = cfg.rows.min(list.items.len()) + 2;
@@ -178,23 +191,33 @@ impl Ui {
         if room < 3 { return }
 
         let visible_rows = cfg.rows.min(list.items.len()).min(room - 2);
-        let top = self.sel.saturating_sub(visible_rows - 1);
-        let (width, lines) = ui::panel(&list.items, &list.hints, self.sel, visible_rows, &cfg, cols as usize);
+        let sel = self.sel.min(list.items.len() - 1);
+        let top = sel.saturating_sub(visible_rows - 1);
+        let (width, lines) = ui::panel(&list.items, &list.hints, sel, visible_rows, &cfg, cols as usize);
+        if lines.is_empty() { return }
 
+        let anchor_len = (list.len as u16).min(col) as usize;
+        let max_left = (cols as usize).saturating_sub(width);
         let left = (col as usize)
-            .saturating_sub(list.len + ui::gutter(&cfg))
-            .min((cols as usize).saturating_sub(width));
-        let first = if down { row + 1 } else { row - lines.len() as u16 };
+            .saturating_sub(anchor_len + ui::gutter(&cfg))
+            .min(max_left);
+
+        let first = if down {
+            row.saturating_add(1)
+        } else {
+            row.saturating_sub(lines.len() as u16)
+        };
 
         out.extend_from_slice(b"\x1b7");
         for (n, line) in lines.iter().enumerate() {
-            let r = first + n as u16;
-            out.extend_from_slice(format!("\x1b[{};{}H{line}", r + 1, left + 1).as_bytes());
+            let r = first.saturating_add(n as u16);
+            if r >= height { break }
+            out.extend_from_slice(format!("\x1b[{};{}H{line}\x1b[0m", r + 1, left + 1).as_bytes());
             self.drawn.push(r);
         }
 
         // Render VS Code-style side documentation card when toggled with Ctrl+Space
-        if self.details {
+        if self.details && cfg.desc {
             let right_space = (cols as usize).saturating_sub(left + width);
             let left_space = left;
             let (doc_left, avail_w) = if right_space >= 22 || right_space >= left_space {
@@ -204,27 +227,30 @@ impl Ui {
             };
 
             // Align top of doc card with the currently highlighted row
-            let sel_offset = (self.sel - top + 1) as u16;
-            let anchor_row = first + sel_offset;
+            let sel_in_view = sel.saturating_sub(top).min(visible_rows.saturating_sub(1));
+            let anchor_row = first.saturating_add((sel_in_view + 1) as u16);
             let max_doc_rows = (height.saturating_sub(anchor_row)) as usize;
 
+            let hint = list.hints.get(sel).map(String::as_str).unwrap_or("");
+            let rich_desc = list.rich_docs.get(sel).map(String::as_str).unwrap_or("");
+
             if let Some((card_w, card_lines)) = ui::doc_card(
-                &list.items[self.sel],
-                &list.hints[self.sel],
-                &list.rich_docs[self.sel],
+                &list.items[sel],
+                hint,
+                rich_desc,
                 avail_w,
                 max_doc_rows,
                 &cfg,
             ) {
                 let actual_left = if doc_left == 0 && left_space > card_w {
-                    left - card_w
+                    left.saturating_sub(card_w)
                 } else {
-                    doc_left
+                    doc_left.min((cols as usize).saturating_sub(card_w))
                 };
                 for (n, cline) in card_lines.iter().enumerate() {
-                    let r = anchor_row + n as u16;
+                    let r = anchor_row.saturating_add(n as u16);
                     if r >= height { break }
-                    out.extend_from_slice(format!("\x1b[{};{}H{cline}", r + 1, actual_left + 1).as_bytes());
+                    out.extend_from_slice(format!("\x1b[{};{}H{cline}\x1b[0m", r + 1, actual_left + 1).as_bytes());
                     if !self.drawn.contains(&r) {
                         self.drawn.push(r);
                     }
@@ -232,8 +258,9 @@ impl Ui {
             }
         }
 
-        out.extend_from_slice(b"\x1b8");
+        out.extend_from_slice(b"\x1b[0m\x1b8");
     }
+
 
 
     fn close(&mut self) {
@@ -325,8 +352,12 @@ impl Ui {
 fn enter_accepts(item: &Item, word: &str, moved: bool) -> bool {
     if moved { return true }
     if word.is_empty() { return item.enter == 2 }
-    item.enter > 0 && !word.ends_with(['/', '=']) && item.value.to_lowercase().starts_with(&word.to_lowercase())
+    if item.enter == 0 || word.ends_with(['/', '=']) { return false }
+    let lower_val = item.value.to_lowercase();
+    let lower_word = word.to_lowercase();
+    lower_val.starts_with(&lower_word) || (!item.hits.is_empty() && lower_val != lower_word)
 }
+
 
 #[cfg(test)]
 mod tests {
