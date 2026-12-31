@@ -26,6 +26,12 @@ pub struct Item {
     pub hits: Vec<usize>,
     /// When Enter may insert it: 0 only after arrow keys, 1 once a word is started, 2 always.
     pub enter: u8,
+    /// Generator that produced a value, such as `topic`. Empty otherwise.
+    pub gen: String,
+    /// Long description from the spec, for the side card.
+    pub detail: String,
+    /// Example invocation shown at the foot of the side card.
+    pub usage: String,
 }
 
 fn item(value: impl Into<String>, desc: impl Into<String>, kind: Kind) -> Item {
@@ -43,12 +49,17 @@ fn item(value: impl Into<String>, desc: impl Into<String>, kind: Kind) -> Item {
         kind,
         hits: vec![],
         enter,
+        gen: String::new(),
+        detail: String::new(),
+        usage: String::new(),
     }
 }
 
 #[derive(Default, Clone)]
 struct Node {
     desc: String,
+    detail: String,
+    usage: String,
     gens: Vec<String>,
     sub: Vec<(String, Node)>,
     opt: Vec<(String, String, Option<String>)>,
@@ -69,6 +80,12 @@ impl Node {
                 if !new.gens.is_empty() {
                     old.gens = new.gens;
                 }
+                if !new.detail.is_empty() {
+                    old.detail = new.detail;
+                }
+                if !new.usage.is_empty() {
+                    old.usage = new.usage;
+                }
                 for (n, c) in new.sub {
                     old.merge(&n, c);
                 }
@@ -87,6 +104,15 @@ fn build(node: &mut Node, lines: &[(isize, &str)], i: &mut usize, depth: isize) 
     while *i < lines.len() && lines[*i].0 > depth {
         let (indent, text) = lines[*i];
         *i += 1;
+        // `> text` and `= usage` describe the node they are indented under
+        if let Some(t) = text.strip_prefix("> ") {
+            node.detail = t.into();
+            continue;
+        }
+        if let Some(t) = text.strip_prefix("= ") {
+            node.usage = t.into();
+            continue;
+        }
         let (head, desc) = text.split_once(" : ").unwrap_or((text, ""));
         if let Some(t) = head.strip_prefix('!') {
             node.short.push((t.into(), desc.into()));
@@ -133,6 +159,50 @@ pub fn cache_dir() -> PathBuf {
         .map(PathBuf::from)
         .unwrap_or_else(|| home().join(".cache"))
         .join("nudge")
+}
+
+/// An item for a command or subcommand, carrying its documentation.
+fn from_node(name: &str, node: &Node, path: &[String], kind: Kind, gens: &[(String, String)]) -> Item {
+    let mut words: Vec<String> = path.to_vec();
+    words.push(name.into());
+    let usage = if node.usage.is_empty() {
+        for g in &node.gens {
+            words.push(placeholder(g, gens));
+        }
+        if node.gens.is_empty() && !node.sub.is_empty() {
+            words.push("<command>".into());
+        }
+        if !node.opt.is_empty() {
+            words.push("[options]".into());
+        }
+        words.join(" ")
+    } else {
+        node.usage.clone()
+    };
+    Item {
+        detail: node.detail.clone(),
+        usage,
+        ..item(name, node.desc.clone(), kind)
+    }
+}
+
+/// `<branch>`, or the choices themselves when the generator is a fixed list.
+fn placeholder(gen: &str, gens: &[(String, String)]) -> String {
+    let fixed = gens.iter().rev().find(|g| g.0 == gen).and_then(|g| {
+        g.1.strip_prefix("printf '")?.strip_suffix("\\n'")
+    });
+    if let Some(list) = fixed {
+        return list.replace("\\n", "|");
+    }
+    let word = match gen {
+        "br" => "branch",
+        "changed" | "files" => "file",
+        "dirs" => "dir",
+        "pkg" | "cpkg" | "aptpkg" | "instpkg" => "package",
+        "none" => "value",
+        o => o,
+    };
+    format!("<{word}>")
 }
 
 pub struct Specs {
@@ -188,16 +258,7 @@ impl Specs {
         let Some(g) = here.get(name).and_then(|n| n.gens.first()) else {
             return String::new();
         };
-        let word = match g.as_str() {
-            "br" => "branch",
-            "changed" | "files" => "file",
-            "dirs" => "dir",
-            "pkg" | "cpkg" | "aptpkg" | "instpkg" => "package",
-            "icons" => "style",
-            "none" => "value",
-            o => o,
-        };
-        format!("<{word}>")
+        placeholder(g, &self.gens)
     }
 
     pub fn count(&self) -> usize {
@@ -221,17 +282,17 @@ impl Specs {
                 let (v, d) = l.trim().split_once('\t').unwrap_or((l.trim(), ""));
                 let (kind, label) = match gen {
                     "br" if d == "current" => (Kind::Current, "Current branch"),
+                    "br" if d.starts_with("refs/remotes/") => (Kind::Branch, "Remote branch"),
+                    "br" if d.starts_with("refs/tags/") => (Kind::Branch, "Tag"),
                     "br" => (Kind::Branch, "Branch"),
                     "make" => (Kind::Target, "Make target"),
-                    "changed" => (Kind::File, "Changed file"),
-                    "pkg" | "cpkg" => (Kind::Value, "Package"),
-                    "topic" => (Kind::Value, "Topic"),
-                    "ctr" => (Kind::Value, d),
-                    "pid" => (Kind::Value, d),
-                    other => (Kind::Value, other),
+                    "changed" => (Kind::File, status(d)),
+                    "ctr" | "pid" | "stash" | "pr" | "issue" => (Kind::Value, d),
+                    other => (Kind::Value, label(other)),
                 };
                 (!v.is_empty()).then(|| Item {
                     enter: 2,
+                    gen: gen.into(),
                     ..item(quote(v), label, kind)
                 })
             })
@@ -247,22 +308,7 @@ impl Specs {
             String::new()
         };
         let done = |cur: &str, items: Vec<Item>| (cur.chars().count(), rank(items, cur, fuzzy));
-        if let Some(i) = words
-            .iter()
-            .rposition(|w| w.chars().all(|c| ";|&".contains(c)))
-        {
-            words.drain(..=i);
-        }
-        while words.first().map_or(false, |w| {
-            ["sudo", "time", "nohup", "env", "nice", "watch", "xargs", "exec"]
-                .contains(&w.as_str())
-                || w.contains('=')
-        }) {
-            words.remove(0);
-            while words.first().map_or(false, |w| w.starts_with('-')) {
-                words.remove(0);
-            }
-        }
+        words = strip_prefixes(words);
         if cur.starts_with('$') {
             return done(
                 &cur,
@@ -285,7 +331,7 @@ impl Specs {
                 .root
                 .sub
                 .iter()
-                .map(|(n, c)| item(n.clone(), c.desc.clone(), Kind::Cmd))
+                .map(|(n, c)| from_node(n, c, &[], Kind::Cmd, &self.gens))
                 .collect();
             if !cur.is_empty() {
                 all.extend(commands());
@@ -329,7 +375,16 @@ impl Specs {
             let mut flags: Vec<Item> = here
                 .opt
                 .iter()
-                .map(|o| item(o.0.clone(), o.1.clone(), Kind::Flag))
+                .map(|o| {
+                    let mut usage = format!("{} {}", path.join(" "), o.0);
+                    if let Some(g) = &o.2 {
+                        usage = format!("{usage} {}", placeholder(g, &self.gens));
+                    }
+                    Item {
+                        usage,
+                        ..item(o.0.clone(), o.1.clone(), Kind::Flag)
+                    }
+                })
                 .collect();
             let mut man = man_options(&path);
             if man.is_empty() {
@@ -346,7 +401,7 @@ impl Specs {
                 .chain(
                     here.sub
                         .iter()
-                        .map(|(n, c)| item(n.clone(), c.desc.clone(), Kind::Sub)),
+                        .map(|(n, c)| from_node(n, c, &path, Kind::Sub, &self.gens)),
                 )
                 .collect()
         } else {
@@ -371,23 +426,7 @@ impl Specs {
 
     /// Fetches detailed multi-line documentation for the side popup card.
     pub fn rich_doc(&self, line: &str, item: &Item) -> String {
-        let (mut words, _) = tokenize(line);
-        if let Some(i) = words
-            .iter()
-            .rposition(|w| w.chars().all(|c| ";|&".contains(c)))
-        {
-            words.drain(..=i);
-        }
-        while words.first().map_or(false, |w| {
-            ["sudo", "time", "nohup", "env", "nice", "watch", "xargs", "exec"]
-                .contains(&w.as_str())
-                || w.contains('=')
-        }) {
-            words.remove(0);
-            while words.first().map_or(false, |w| w.starts_with('-')) {
-                words.remove(0);
-            }
-        }
+        let words = strip_prefixes(tokenize(line).0);
         let cmd = words
             .first()
             .and_then(|w| w.rsplit('/').next())
@@ -408,10 +447,6 @@ impl Specs {
             if let Some(block) =
                 man_flag_detail(&path, target).or_else(|| man_flag_detail(&path[..1], target))
             {
-                if !item.desc.is_empty() && !block.to_lowercase().contains(&item.desc.to_lowercase())
-                {
-                    return format!("{}\n\n{}", item.desc, block);
-                }
                 return block;
             }
         }
@@ -419,35 +454,102 @@ impl Specs {
         // 2. For subcommands: extract DESCRIPTION from man <cmd>-<subcmd>
         if matches!(item.kind, Kind::Sub) && !cmd.is_empty() {
             let sub = target.split_whitespace().next().unwrap_or(target);
-            if let Some(summary) = man_summary(&[cmd.clone(), sub.to_string()]) {
-                return if item.desc.is_empty() {
-                    summary
-                } else {
-                    format!("{}\n\n{}", item.desc, summary)
-                };
-            }
+            return man_summary(&[cmd, sub.to_string()]).unwrap_or_default();
         }
 
         // 3. For top-level commands: extract DESCRIPTION from man <cmd>
         if matches!(item.kind, Kind::Cmd) {
-            if let Some(summary) = man_summary(&[target.to_string()]) {
-                return if item.desc.is_empty() {
-                    summary
-                } else {
-                    format!("{}\n\n{}", item.desc, summary)
-                };
-            }
+            return man_summary(&[target.to_string()]).unwrap_or_default();
         }
 
-        item.desc.clone()
+        String::new()
     }
-    
+
     pub fn names(&self) -> Vec<String> {
         let mut out: Vec<String> = self.root.sub.iter().map(|s| s.0.clone()).collect();
         out.sort();
         out
     }
 
+}
+
+/// Names what a generated value is.
+fn label(gen: &str) -> &'static str {
+    match gen {
+        "remote" => "Remote",
+        "pkg" | "cpkg" | "aptpkg" | "instpkg" => "Package",
+        "exe" => "Executable",
+        "launch" => "Launch file",
+        "topic" => "Topic",
+        "msg" | "srvtype" => "Message type",
+        "rosnode" => "Node",
+        "srv" => "Service",
+        "param" => "Parameter",
+        "action" => "Action",
+        "iface" => "Interface",
+        "bag" => "Bag",
+        "img" => "Image",
+        "vol" => "Volume",
+        "net" => "Network",
+        "pod" => "Pod",
+        "kres" => "Resource",
+        "unit" => "Unit",
+        "proc" => "Process",
+        "host" => "SSH host",
+        "user" => "User",
+        "group" => "Group",
+        "npm" => "Script",
+        "conda" => "Environment",
+        "toolchain" => "Toolchain",
+        "target" => "Target",
+        "cargobin" => "Binary",
+        "tmux" => "Session",
+        "wf" => "Workflow",
+        "theme" => "Theme",
+        "icons" => "Icon style",
+        _ => "",
+    }
+}
+
+/// Turns a `git status --porcelain` code into a word.
+fn status(code: &str) -> &'static str {
+    match code.trim().chars().next() {
+        Some('?') => "Untracked",
+        Some('A') => "Added",
+        Some('D') => "Deleted",
+        Some('R') => "Renamed",
+        _ => "Modified",
+    }
+}
+
+/// The program being completed, ignoring `sudo`, variables and earlier pipeline parts.
+pub fn command_of(line: &str) -> String {
+    let words = strip_prefixes(tokenize(line).0);
+    words
+        .first()
+        .and_then(|w| w.rsplit('/').next())
+        .unwrap_or("")
+        .to_string()
+}
+
+fn strip_prefixes(mut words: Vec<String>) -> Vec<String> {
+    if let Some(i) = words
+        .iter()
+        .rposition(|w| w.chars().all(|c| ";|&".contains(c)))
+    {
+        words.drain(..=i);
+    }
+    while words.first().map_or(false, |w| {
+        ["sudo", "time", "nohup", "env", "nice", "watch", "xargs", "exec"]
+            .contains(&w.as_str())
+            || w.contains('=')
+    }) {
+        words.remove(0);
+        while words.first().map_or(false, |w| w.starts_with('-')) {
+            words.remove(0);
+        }
+    }
+    words
 }
 
 /// Splits into words and operators. The flag says whether the last word is still being typed.

@@ -13,20 +13,34 @@
 @cpkg = colcon list -n
 
 ros2 : ROS 2
+ > Launch nodes, inspect live topics, services, parameters, and record bags.
+ = ros2 <verb> [args]
  run @pkg @exe : Run an executable
+  > Lists installed ROS 2 packages and dynamically discovers executables for the chosen package.
+  = ros2 run <pkg> <executable>
  launch @pkg @launch : Run a launch file
+  > Discovers launch files inside the selected package share directory automatically.
+  = ros2 launch <pkg> <launch_file>
  topic : Topics
+  > Inspect active ROS 2 topics with echo, info, hz, bw, type, list, and pub.
+  = ros2 topic <verb> <topic>
   list : List topics
   echo,info,hz,bw,type @topic : Inspect topic
   pub @topic @msg : Publish
  node : Nodes
+  > List running nodes or inspect publishers, subscribers, and services for a node.
+  = ros2 node list|info <node>
   list : List nodes
   info @rosnode : Node details
  service : Services
+  > Query service types and invoke services with auto-resolved message types.
+  = ros2 service list|type|call <srv>
   list : List services
   type @srv : Service type
   call @srv @srvtype : Call a service
  param : Parameters
+  > List, get, set, describe, dump, or load parameters on a live ROS 2 node.
+  = ros2 param <verb> <node> [param]
   list @rosnode : List
   get,set,describe @rosnode @param : Access parameter
   dump,load @rosnode @files : Save or load
@@ -44,6 +58,8 @@ ros2 : ROS 2
    --build-type : ament_cmake or ament_python
    --dependencies @pkg : Dependencies
  bag : Recording
+  > Record live topics into a rosbag or inspect and replay recorded bag directories.
+  = ros2 bag record|play|info
   record @topic : Record topics
   play,info @bag : Use a bag
  doctor : Check setup

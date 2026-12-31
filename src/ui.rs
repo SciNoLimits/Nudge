@@ -1,5 +1,6 @@
 use crate::config::Config;
 use crate::engine::{Item, Kind};
+use crate::icons;
 
 type Rgb = (u8, u8, u8);
 
@@ -80,28 +81,6 @@ fn palette(name: &str) -> Theme {
     }
 }
 
-fn badge(kind: Kind, set: &str) -> (&'static str, Rgb) {
-    let (nerd, unicode, ascii, color) = match kind {
-        Kind::Cmd => ("\u{ea8c}", "⬡", "$", (177, 128, 215)),
-        Kind::Sub => ("\u{ea8c}", "⬡", "$", (177, 128, 215)),
-        Kind::Flag => ("\u{f024}", "◈", "?", (117, 190, 255)),
-        Kind::Short => ("\u{eb66}", "ϟ", "!", (238, 157, 40)),
-        Kind::File => ("\u{ea7b}", "≡", "f", (117, 190, 255)),
-        Kind::Dir => ("\u{ea83}", "▸", "d", (220, 182, 122)),
-        Kind::Branch => ("\u{e725}", "⎇", "b", (241, 76, 76)),
-        Kind::Current => ("\u{f005}", "★", "*", (204, 167, 0)),
-        Kind::Target => ("\u{f04fe}", "◎", "t", (244, 135, 113)),
-        Kind::Value => ("\u{ea71}", "●", "v", (78, 201, 176)),
-        Kind::Var => ("\u{ea88}", "$", "$", (78, 201, 176)),
-    };
-    let icon = match set {
-        "nerd" => nerd,
-        "ascii" => ascii,
-        _ => unicode,
-    };
-    (icon, color)
-}
-
 fn fit(s: &str, width: usize) -> String {
     let n = s.chars().count();
     if n <= width {
@@ -176,10 +155,20 @@ fn wrap_text(s: &str, width: usize, max_lines: usize) -> Vec<String> {
     lines
 }
 
-/// Text before the name, in columns (border + margin + cap + icon width).
+/// Text before the name, in columns (border, margin, cap, padding, icon).
 pub fn gutter(cfg: &Config) -> usize {
-    if cfg.icons == "none" { 3 } else { 6 }
+    if cfg.icons == "none" {
+        4
+    } else {
+        7
+    }
 }
+
+/// Columns after the text: padding, cap, scrollbar, border.
+const TAIL: usize = 4;
+/// Preferred widths of the list and the documentation card.
+const LIST_W: usize = 60;
+const DOC_W: usize = 42;
 
 /// Thin rounded outline drawn on the terminal's own background, so the
 /// corners stay round with any font and theme.
@@ -196,82 +185,89 @@ fn side(t: &Theme) -> String {
     format!("\x1b[0;49m{}\u{2502}\x1b[0m", fg_rgb(t.border))
 }
 
-/// Returns the main list panel width and one styled string per line.
+fn display_name(item: &Item) -> String {
+    let value = if matches!(item.kind, Kind::File | Kind::Dir) {
+        let end = item.value.trim_end_matches('/').rfind('/').map_or(0, |p| p + 1);
+        &item.value[end..]
+    } else {
+        &item.value
+    };
+    value.replace('|', "msg")
+}
+
+/// The right-hand column: the description, or the `<placeholder>`.
+fn aside<'a>(item: &'a Item, hint: &'a str, cfg: &Config) -> &'a str {
+    if cfg.desc && !item.desc.is_empty() {
+        &item.desc
+    } else {
+        hint
+    }
+}
+
+/// Returns the list width and, if the card fits beside it, the card width.
+pub fn layout(
+    items: &[Item],
+    hints: &[String],
+    cfg: &Config,
+    cols: usize,
+    want_doc: bool,
+) -> (usize, Option<usize>) {
+    let longest = items
+        .iter()
+        .zip(hints)
+        .map(|(i, h)| {
+            let right = aside(i, h, cfg).chars().count().min(40);
+            display_name(i).chars().count() + if right == 0 { 0 } else { right + 4 }
+        })
+        .max()
+        .unwrap_or(0);
+    let max = cfg.width.min(cols.saturating_sub(2)).max(24);
+    let list = (longest + gutter(cfg) + TAIL).max(LIST_W).min(max);
+    if !want_doc {
+        return (list, None);
+    }
+    if cols > list + DOC_W {
+        return (list, Some(DOC_W));
+    }
+    // narrower terminal: both shrink, as long as the list stays usable
+    let doc = (cols * 2 / 5).clamp(30, DOC_W);
+    if cols >= 44 + 1 + doc {
+        (list.min(cols - 1 - doc), Some(doc))
+    } else {
+        (list, None)
+    }
+}
+
+/// One styled string per line of the suggestion list.
+#[allow(clippy::too_many_arguments)]
 pub fn panel(
     items: &[Item],
     hints: &[String],
     sel: usize,
     rows: usize,
     cfg: &Config,
-    cols: usize,
-) -> (usize, Vec<String>) {
+    cmd: &str,
+    width: usize,
+) -> Vec<String> {
     let t = palette(&cfg.theme);
     let use_nerd = cfg.icons == "nerd";
     let rows = rows.min(items.len()).max(1);
     let top = sel.saturating_sub(rows - 1);
-
-    let label = |i: &Item| -> (usize, String) {
-        let skip = if matches!(i.kind, Kind::File | Kind::Dir) {
-            i.value
-                .trim_end_matches('/')
-                .rfind('/')
-                .map_or(0, |p| i.value[..=p].chars().count())
-        } else {
-            0
-        };
-        (
-            skip,
-            i.value
-                .chars()
-                .skip(skip)
-                .collect::<String>()
-                .replace('|', "msg"),
-        )
-    };
-
-    let longest = items
-        .iter()
-        .zip(hints)
-        .map(|(i, h)| {
-            label(i).1.chars().count()
-                + if h.is_empty() {
-                    0
-                } else {
-                    h.chars().count() + 1
-                }
-        })
-        .max()
-        .unwrap_or(0);
-
-    let g = gutter(cfg);
-    let limit = cfg.width.min(cols.saturating_sub(2)).max(24);
-    let width = (longest + g + 4).max(40).min(limit);
-    let inner = width - 2;
-
     let has_scroll = items.len() > rows;
-    let thumb_len = if has_scroll {
-        ((rows * rows) / items.len()).max(1)
+    let (thumb_len, thumb_start) = if has_scroll {
+        let len = (rows * rows / items.len()).max(1);
+        (len, top * (rows - len) / (items.len() - rows))
     } else {
-        0
-    };
-    let thumb_start = if has_scroll && items.len() > rows {
-        (top * (rows - thumb_len)) / (items.len() - rows)
-    } else {
-        0
+        (0, 0)
     };
 
     let (top_cap, bot_cap) = card_caps(width, &t);
     let card_bg = bg_opt(t.bg);
     let edge = side(&t);
-    let blank = format!("{edge}{card_bg}{}{edge}", " ".repeat(inner));
+    let content_w = width.saturating_sub(gutter(cfg) + TAIL);
 
-    // Top cap, rows, bottom padding, bottom cap.
-    let mut out = Vec::with_capacity(rows + 3);
+    let mut out = Vec::with_capacity(rows + 2);
     out.push(top_cap);
-
-    // margin + left cap + icon + content + right cap + scroll column
-    let icon_cols = if cfg.icons == "none" { 0 } else { 3 };
-    let content_w = inner.saturating_sub(icon_cols + 4);
 
     for (idx, (n, i)) in items.iter().enumerate().skip(top).take(rows).enumerate() {
         let selected = n == sel;
@@ -283,38 +279,35 @@ pub fn panel(
             Some(c) if use_nerd => format!("{card_bg}{}{glyph}", fg_rgb(c)),
             _ => format!("{row_bg} "),
         };
-
         let mut line = format!(
-            "{edge}{card_bg} {}{row_bg}{}",
+            "{edge}{card_bg} {}{row_bg}{} ",
             cap('\u{e0b6}'),
             fg_rgb(row_fg)
         );
 
         if cfg.icons != "none" {
-            let (glyph, icon_color) = badge(i.kind, &cfg.icons);
-            let ic = if selected { (222, 196, 255) } else { icon_color };
-            line += &format!("{}{glyph} {} ", fg_rgb(ic), fg_rgb(row_fg));
+            let (glyph, color) = icons::pick(cmd, i, &cfg.icons);
+            let color = if selected {
+                t.sel_fg
+            } else {
+                readable(color, &cfg.theme)
+            };
+            line += &format!("{}{glyph}{}  ", fg_rgb(color), fg_rgb(row_fg));
         }
 
-        let (skip, name) = label(i);
-        let name_len = name.chars().count();
-        let hint_str = hints.get(n).map(String::as_str).unwrap_or("");
-        let max_hint = if !hint_str.is_empty() && content_w > 8 {
-            hint_str.chars().count().min(content_w / 2)
+        let name = display_name(i);
+        // where the shown name starts inside the value, for match highlights
+        let skip = i.value.chars().count().saturating_sub(name.chars().count());
+        let skip = if matches!(i.kind, Kind::File | Kind::Dir) {
+            skip
         } else {
             0
         };
-        let name_cap = if max_hint > 0 {
-            content_w.saturating_sub(max_hint + 1)
-        } else {
-            content_w
-        };
-
+        let shown = fit(&name, name.chars().count().min(content_w));
         if selected {
             line.push_str("\x1b[1m");
         }
-        let shown_name = fit(&name, name_len.min(name_cap));
-        for (k, c) in shown_name.chars().enumerate() {
+        for (k, c) in shown.chars().enumerate() {
             if i.hits.contains(&(k + skip)) && !selected {
                 line += &format!(
                     "{}\x1b[1m{c}\x1b[22m{}",
@@ -325,26 +318,34 @@ pub fn panel(
                 line.push(c);
             }
         }
-        if selected {
-            line.push_str("\x1b[22m");
-        }
+        line.push_str("\x1b[22m");
 
-        let remaining = content_w.saturating_sub(shown_name.chars().count());
-        if max_hint > 0 && remaining >= 2 {
-            let shown_hint = fit(hint_str, (remaining - 1).min(hint_str.chars().count()));
-            let h_fg = if selected { t.sel_hint } else { t.dim };
-            let pad = remaining - shown_hint.chars().count();
-            line += &format!("{}{}{shown_hint}", " ".repeat(pad), fg_rgb(h_fg));
+        let remaining = content_w.saturating_sub(shown.chars().count());
+        let right = aside(i, hints.get(n).map_or("", String::as_str), cfg);
+        let room = remaining.saturating_sub(2).min(right.chars().count());
+        // a few clipped letters say nothing, so drop them
+        if room > 0 && (room == right.chars().count() || room >= 8) {
+            let fg = if selected { t.sel_hint } else { t.dim };
+            line += &format!(
+                "{}{}{}",
+                " ".repeat(remaining - room),
+                fg_rgb(fg),
+                fit(right, room)
+            );
         } else {
             line.push_str(&" ".repeat(remaining));
         }
 
-        line += &cap('\u{e0b4}');
+        line += &format!("{} {}", fg_rgb(row_fg), cap('\u{e0b4}'));
 
         // Slim scrollbar: bright thumb on a barely visible track.
         if has_scroll {
             let is_thumb = idx >= thumb_start && idx < thumb_start + thumb_len;
-            let c = if is_thumb { t.scroll_thumb } else { t.scroll_track };
+            let c = if is_thumb {
+                t.scroll_thumb
+            } else {
+                t.scroll_track
+            };
             line += &format!("{card_bg}{}▐", fg_rgb(c));
         } else {
             line += &format!("{card_bg} ");
@@ -353,87 +354,165 @@ pub fn panel(
         out.push(line);
     }
 
-    out.push(blank);
     out.push(bot_cap);
-    (width, out)
+    out
 }
 
-fn kind_label(kind: Kind) -> &'static str {
-    match kind {
+/// Icon colours are chosen for dark backgrounds; deepen them on light.
+fn readable((r, g, b): Rgb, theme: &str) -> Rgb {
+    if theme != "light" {
+        return (r, g, b);
+    }
+    let deepen = |v: u8| (v as u16 * 3 / 5) as u8;
+    (deepen(r), deepen(g), deepen(b))
+}
+
+pub fn kind_label(item: &Item) -> &'static str {
+    match item.kind {
         Kind::Cmd => "Command",
         Kind::Sub => "Subcommand",
-        Kind::Flag => "Option / Flag",
+        Kind::Flag => "Option",
         Kind::Short => "Snippet",
         Kind::File => "File",
         Kind::Dir => "Directory",
-        Kind::Branch => "Git Branch",
-        Kind::Current => "Active Branch",
-        Kind::Target => "Build Target",
+        Kind::Branch => "Git ref",
+        Kind::Current => "Active branch",
+        Kind::Target => "Build target",
         Kind::Value => "Argument",
-        Kind::Var => "Env Variable",
+        Kind::Var => "Environment variable",
     }
 }
 
-/// Builds the side documentation card for the selected item.
+/// The documentation card: title, kind, description, then usage.
 pub fn doc_card(
     item: &Item,
-    hint: &str,
-    rich_desc: &str,
-    max_width: usize,
+    body: &str,
+    usage: &str,
+    width: usize,
     max_rows: usize,
     cfg: &Config,
-) -> Option<(usize, Vec<String>)> {
-    if max_width < 22 || max_rows < 4 {
-        return None;
+) -> Vec<String> {
+    if width < 22 || max_rows < 4 {
+        return vec![];
     }
-
     let t = palette(&cfg.theme);
-    let title = item.value.replace('|', "msg");
-    let card_w = max_width.min(58);
-    let inner = card_w - 2;
-    let text_w = inner.saturating_sub(2);
-
-    let body = if rich_desc.trim().is_empty() {
-        "No additional documentation available.".to_string()
-    } else {
-        rich_desc
-            .chars()
+    let text_w = width - 4;
+    let clean = |s: &str| -> String {
+        s.chars()
             .filter(|c| !c.is_control() || *c == '\n')
             .collect()
     };
-    let body_lines = wrap_text(&body, text_w, max_rows.saturating_sub(4).max(1));
-
-    let (top_cap, bot_cap) = card_caps(card_w, &t);
-    let mut out = Vec::with_capacity(body_lines.len() + 4);
-    let card_bg = bg_opt(t.bg);
-    let l_edge = format!("{}{card_bg}", side(&t));
-    let r_edge = side(&t);
-    out.push(top_cap);
-
-    // let close_glyph = if use_nerd { "\u{f00d}" } else { "×" };
-    let title_w = inner.saturating_sub(3);
-    let header_title = fit(&title, title_w);
-    out.push(format!(
-        "{l_edge}{} \x1b[1m{header_title}\x1b[22m {} {r_edge}",
-        fg_rgb(t.match_fg),
-        fg_rgb(t.dim),
-    ));
-
-    let meta = if hint.is_empty() {
-        kind_label(item.kind).to_string()
+    let meta = if item.desc.is_empty() || item.desc == kind_label(item) {
+        kind_label(item).to_string()
     } else {
-        format!("{}  {}", kind_label(item.kind), hint)
+        format!("{} · {}", kind_label(item), item.desc)
     };
-    let meta_fit = fit(&meta, text_w);
-    out.push(format!(
-        "{l_edge}{}\x1b[3m {meta_fit} \x1b[23m{r_edge}",
-        fg_rgb(t.dim),
-    ));
 
-    for wline in body_lines {
-        out.push(format!("{l_edge}{} {wline} {r_edge}", fg_rgb(t.fg)));
+    let mut free = max_rows - 4; // borders, title, kind
+    let mut usage_lines = vec![];
+    if !usage.is_empty() && free >= 2 {
+        usage_lines = wrap_text(&clean(usage), text_w, (free - 1).min(2));
+        free -= usage_lines.len() + 1;
+    }
+    let mut body_lines = vec![];
+    if !body.trim().is_empty() && free >= 2 {
+        body_lines = wrap_text(&clean(body), text_w, (free - 1).min(8));
     }
 
+    let (top_cap, bot_cap) = card_caps(width, &t);
+    let edge = side(&t);
+    let bg = bg_opt(t.bg);
+    let row = |style: String, text: &str| {
+        format!("{edge}{bg}{style} {text} \x1b[22;23m{edge}")
+    };
+    let title = fit(&clean(&display_name(item)), text_w);
+    let mut out = vec![
+        top_cap,
+        row(format!("{}\x1b[1m", fg_rgb(t.match_fg)), &title),
+        row(format!("{}\x1b[3m", fg_rgb(t.dim)), &fit(&meta, text_w)),
+    ];
+    if !body_lines.is_empty() {
+        out.push(row(String::new(), &" ".repeat(text_w)));
+        for l in &body_lines {
+            out.push(row(fg_rgb(t.fg), l));
+        }
+    }
+    if !usage_lines.is_empty() {
+        out.push(row(fg_rgb(t.border), &"\u{2500}".repeat(text_w)));
+        for l in &usage_lines {
+            out.push(row(fg_rgb(t.dim), l));
+        }
+    }
     out.push(bot_cap);
-    Some((card_w, out))
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::engine::Specs;
+
+    /// Printed columns of a line, ignoring colour codes.
+    fn columns(line: &str) -> usize {
+        let mut escape = false;
+        line.chars()
+            .filter(|c| {
+                if *c == '\x1b' {
+                    escape = true;
+                    return false;
+                }
+                let printed = !escape;
+                if escape && *c == 'm' {
+                    escape = false;
+                }
+                printed
+            })
+            .count()
+    }
+
+    fn cfg() -> Config {
+        Config {
+            theme: "dark".into(),
+            icons: "nerd".into(),
+            rows: 8,
+            width: 72,
+            desc: true,
+            fuzzy: true,
+        }
+    }
+
+    #[test]
+    fn every_row_has_the_same_width() {
+        let specs = Specs::load();
+        let c = cfg();
+        for line in ["nudge ", "git ", "docker ", "ros2 "] {
+            let items = specs.suggest(line, true).1;
+            let hints = vec![String::new(); items.len()];
+            for cols in [50, 80, 120, 200] {
+                let (w, doc) = layout(&items, &hints, &c, cols, true);
+                assert!(w + doc.map_or(0, |d| d + 1) <= cols, "{line} at {cols}");
+                for l in panel(&items, &hints, 0, 8, &c, "git", w) {
+                    assert_eq!(columns(&l), w, "{line} at {cols}");
+                }
+                for i in &items {
+                    for l in doc_card(i, &i.detail, &i.usage, 32, 20, &c) {
+                        assert_eq!(columns(&l), 32, "{}", i.value);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn common_subcommands_have_their_own_icon() {
+        let specs = Specs::load();
+        let generic = "\u{ea8c}";
+        for line in ["git ", "docker ", "cargo ", "nudge ", "gh ", "ros2 "] {
+            let cmd = line.trim();
+            for i in specs.suggest(line, true).1 {
+                let glyph = icons::pick(cmd, &i, "nerd").0;
+                assert_ne!(glyph, generic, "{line}{}", i.value);
+            }
+        }
+    }
 }

@@ -1,5 +1,6 @@
 mod config;
 mod engine;
+mod icons;
 mod term;
 mod ui;
 use config::Config;
@@ -7,7 +8,8 @@ use engine::Specs;
 use std::process::exit;
 
 const HELP: &str = "nudge - terminal autocomplete
-  nudge theme [dark|light|monokai]   show or change colours
+  nudge theme [dark|light|monokai|transparent]  colours
+  nudge icons [nerd|badge|ascii|none]      icon style
   nudge config [option [value]]            options: theme icons rows width desc fuzzy
   nudge on | off                           toggle in this shell
   nudge setup [--remove]                   add to or remove from your shell
@@ -66,6 +68,8 @@ fn main() {
             for t in ["dark", "light", "monokai", "transparent"] { println!("{} {t}", if t == c.theme { "*" } else { " " }) }
         }
         ["theme", name] => save("theme", name),
+        ["icons"] => println!("{}", Config::load().icons),
+        ["icons", name] => save("icons", name),
         ["config"] => { let c = Config::load(); for k in config::KEYS { println!("{k} = {}", c.get(k)) } }
         ["config", key] if config::KEYS.contains(key) => println!("{}", Config::load().get(key)),
         ["config", key, value] => save(key, value),

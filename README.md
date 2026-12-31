@@ -76,7 +76,7 @@ Your personal configuration in `~/.config/nudge` is kept intact.
 
 ## Keyboard Shortcuts
 
-- <kbd>Ctrl</kbd> + <kbd>Space</kbd> — Open completions manually, or toggle the side documentation card when already open
+- <kbd>Ctrl</kbd> + <kbd>Space</kbd> — Open completions manually, or hide or show the side documentation card when already open
 - <kbd>Tab</kbd> or <kbd>Enter</kbd> — Accept and insert the highlighted suggestion
 - <kbd>↑</kbd> / <kbd>↓</kbd> — Navigate through suggestions
 - <kbd>Esc</kbd> — Close the popup
@@ -140,7 +140,9 @@ deploy : Deployment helper
 - `@name = <command>` defines a cached, timeout-guarded dynamic generator.
 - Indentation defines nested subcommands, flags, and positional arguments.
 - `!` defines a snippet shortcut that places your cursor at `|`.
-- `:` sets the description displayed in the side documentation card.
+- `:` sets the short description shown beside the name.
+- `> text` (indented under an entry) adds a longer description to the side card.
+- `= usage` (indented under an entry) overrides the generated usage line.
 
 > **Security note:** Dynamic generators execute shell commands under your user account. Only install `.spec` files from sources you trust.
 

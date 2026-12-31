@@ -1,9 +1,10 @@
 //! Runs the shell inside a pseudo-terminal and paints suggestions over it.
 use crate::{
     config::Config,
-    engine::{cache_dir, Item, Specs},
+    engine::{cache_dir, command_of, Item, Kind, Specs},
     ui,
 };
+use std::collections::HashMap;
 use std::fs::File;
 use std::io::{Read, Write};
 use std::mem::{zeroed, ManuallyDrop};
@@ -11,7 +12,7 @@ use std::os::fd::{FromRawFd, RawFd};
 use std::os::unix::process::CommandExt;
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{channel, Receiver};
+use std::sync::mpsc::{channel, Receiver, Sender};
 use std::time::Duration;
 
 const MARK: &[u8] = b"\x1b]697;";
@@ -87,6 +88,27 @@ fn worker() -> (
     (tx, rx)
 }
 
+/// Man pages can take seconds, so the side card's text has its own thread.
+fn doc_worker() -> (Sender<(String, String, Item)>, Receiver<(String, String)>) {
+    let (tx, requests) = channel::<(String, String, Item)>();
+    let (replies, rx) = channel();
+    std::thread::spawn(move || {
+        let specs = Specs::load();
+        while let Ok(mut req) = requests.recv() {
+            while let Ok(newer) = requests.try_recv() {
+                req = newer;
+            }
+            if replies
+                .send((req.0, specs.rich_doc(&req.1, &req.2)))
+                .is_err()
+            {
+                break;
+            }
+        }
+    });
+    (tx, rx)
+}
+
 struct Ui {
     screen: vt100::Parser,
     carry: Vec<u8>,
@@ -94,7 +116,8 @@ struct Ui {
     typed: bool,
     fresh: bool, // the list matches what has been typed
     enabled: bool,
-    details: bool, // toggled by 2nd Ctrl+Space
+    details: Option<bool>, // Ctrl+Space overrides the automatic choice
+    shown: bool,           // the side card is on screen
     force: bool,   // triggered by 1st Ctrl+Space
     line: String,
     list: Option<Reply>,
@@ -104,8 +127,9 @@ struct Ui {
     cwd: String,
     env: Option<Vec<u8>>,
     env_file: String,
-    specs: Specs,
-    cached_detail: Option<(usize, String)>,
+    docs: HashMap<String, String>,
+    asked: String, // the key last sent to the doc thread
+    ask_doc: Sender<(String, String, Item)>,
 }
 
 impl Ui {
@@ -225,8 +249,44 @@ impl Ui {
         out.extend_from_slice(b"\x1b[0m\x1b8");
     }
 
-    /// Draws below the cursor, or above it near the bottom, plus a side doc card when `details` is active.
+    /// The body and usage line for the side card, asking for man text if needed.
+    fn doc_text(&mut self, sel: usize) -> (String, String) {
+        let Some(list) = &self.list else {
+            return Default::default();
+        };
+        let item = &list.items[sel];
+        let typed = self.line.chars().count().saturating_sub(list.len);
+        let before: String = self.line.chars().take(typed).collect();
+        // for values and paths, show the line as it will read
+        let usage = if item.usage.is_empty() {
+            format!("{before}{}", item.value.replace('|', ""))
+        } else {
+            item.usage.clone()
+        };
+        let mut body = item.detail.clone();
+        if body.is_empty() && matches!(item.kind, Kind::Cmd | Kind::Sub | Kind::Flag) {
+            let key = format!("{before}\0{}", item.value);
+            match self.docs.get(&key) {
+                Some(text) => body = text.clone(),
+                None if self.asked != key => {
+                    let _ = self
+                        .ask_doc
+                        .send((key.clone(), self.line.clone(), item.clone()));
+                    self.asked = key;
+                }
+                None => {}
+            }
+        }
+        if body.is_empty() && item.desc.chars().count() > 24 {
+            body = item.desc.clone();
+        }
+        (body, usage)
+    }
+
+    /// Draws the list below the cursor, or above it near the bottom, with the
+    /// documentation card beside it (under it on narrow terminals).
     fn draw(&mut self, out: &mut Vec<u8>) {
+        self.shown = false;
         let Some(list) = self.list.as_ref().filter(|l| !l.items.is_empty()) else {
             return;
         };
@@ -235,104 +295,96 @@ impl Ui {
         let cfg = Config::load();
         let (row, col) = self.screen.screen().cursor_position();
         let (height, cols) = self.screen.screen().size();
-        let (below, above) = ((height.saturating_sub(row + 1)) as usize, row as usize);
+        let (row, height, cols) = (row as usize, height as usize, cols as usize);
+        let (below, above) = (height.saturating_sub(row + 1), row);
+
+        let kind = list.items[sel].kind;
+        let want_doc = self.details.unwrap_or(
+            cfg.desc && matches!(kind, Kind::Cmd | Kind::Sub | Kind::Flag | Kind::Short),
+        );
+        let (width, beside) = ui::layout(&list.items, &list.hints, &cfg, cols, want_doc);
+        let len = list.len;
+        let (body, usage) = if want_doc {
+            self.doc_text(sel)
+        } else {
+            Default::default()
+        };
+        let Some(list) = &self.list else {
+            return;
+        };
 
         // +2 accounts for the top and bottom rounded borders
         let want = cfg.rows.min(list.items.len()) + 2;
-        let down = below >= want || below >= above;
+        let down = below >= want.max(if want_doc { 10 } else { 0 }) || below >= above;
         let room = if down { below } else { above };
         if room < 3 {
             return;
         }
-
-        let visible_rows = cfg.rows.min(list.items.len()).min(room - 2);
-        let top = sel.saturating_sub(visible_rows - 1);
-        let (width, lines) = ui::panel(
+        let visible = cfg.rows.min(list.items.len()).min(room - 2);
+        let lines = ui::panel(
             &list.items,
             &list.hints,
             sel,
-            visible_rows,
+            visible,
             &cfg,
-            cols as usize,
+            &command_of(&self.line),
+            width,
         );
+        let card = match (want_doc, beside) {
+            (false, _) => vec![],
+            (true, Some(w)) => ui::doc_card(&list.items[sel], &body, &usage, w, room, &cfg),
+            (true, None) => ui::doc_card(
+                &list.items[sel],
+                &body,
+                &usage,
+                width,
+                room.saturating_sub(lines.len()),
+                &cfg,
+            ),
+        };
 
+        let total = width
+            + match beside {
+                Some(w) if !card.is_empty() => w + 1,
+                _ => 0,
+            };
         let left = (col as usize)
-            .saturating_sub(list.len + ui::gutter(&cfg))
-            .min((cols as usize).saturating_sub(width));
+            .saturating_sub(len + ui::gutter(&cfg))
+            .min(cols.saturating_sub(total));
         let first = if down {
             row + 1
         } else {
-            row.saturating_sub(lines.len() as u16)
+            row.saturating_sub(lines.len())
         };
+        // tops line up; a card taller than the list stays clear of the prompt
+        let (card_left, card_first) = match beside {
+            Some(_) if down => (left + width + 1, first),
+            Some(_) => (left + width + 1, first.min(row.saturating_sub(card.len()))),
+            None if down => (left, first + lines.len()),
+            None => (left, first.saturating_sub(card.len())),
+        };
+        self.shown = !card.is_empty();
 
         out.extend_from_slice(b"\x1b7");
-        for (n, line) in lines.iter().enumerate() {
-            let r = first + n as u16;
-            out.extend_from_slice(format!("\x1b[{};{}H{line}", r + 1, left + 1).as_bytes());
-            if !self.drawn.contains(&r) {
-                self.drawn.push(r);
-            }
-        }
-
-        // Render VS Code-style side documentation card when toggled with Ctrl+Space
-        if self.details {
-            let rich_desc = match &self.cached_detail {
-                Some((idx, text)) if *idx == sel => text.clone(),
-                _ => {
-                    let text = self.specs.rich_doc(&self.line, &list.items[sel]);
-                    self.cached_detail = Some((sel, text.clone()));
-                    text
+        let blocks = [(left, first, &lines), (card_left, card_first, &card)];
+        for (x, y, block) in blocks {
+            for (n, line) in block.iter().enumerate() {
+                let r = y + n;
+                if r >= height {
+                    break;
                 }
-            };
-   
-            let right_space = (cols as usize).saturating_sub(left + width);
-            let left_space = left;
-            let (doc_left, avail_w) = if right_space >= 22 || right_space >= left_space {
-                (left + width, right_space)
-            } else {
-                (0, left_space)
-            };
-   
-            let sel_offset = (sel.saturating_sub(top) + 1) as u16;
-            let anchor_row = first + sel_offset;
-            let max_doc_rows = (height.saturating_sub(anchor_row)) as usize;
-   
-            if let Some((card_w, card_lines)) = ui::doc_card(
-                &list.items[sel],
-                &list.hints[sel],
-                &rich_desc,
-                avail_w,
-                max_doc_rows,
-                &cfg,
-            ) {
-                let actual_left = if doc_left == 0 && left_space > card_w {
-                    left - card_w
-                } else {
-                    doc_left
-                };
-                for (n, cline) in card_lines.iter().enumerate() {
-                    let r = anchor_row + n as u16;
-                    if r >= height {
-                        break;
-                    }
-                    out.extend_from_slice(
-                        format!("\x1b[{};{}H{cline}", r + 1, actual_left + 1).as_bytes(),
-                    );
-                    if !self.drawn.contains(&r) {
-                        self.drawn.push(r);
-                    }
+                out.extend_from_slice(format!("\x1b[{};{}H{line}", r + 1, x + 1).as_bytes());
+                if !self.drawn.contains(&(r as u16)) {
+                    self.drawn.push(r as u16);
                 }
             }
         }
-
-
         out.extend_from_slice(b"\x1b8");
     }
 
     fn close(&mut self) {
         self.list = None;
         self.line.clear();
-        self.details = false;
         self.force = false;
     }
 
@@ -356,6 +408,12 @@ impl Ui {
         let item = &list.items[sel];
         let token = self.word(list.len);
         let (head, tail) = item.value.split_once('|').unwrap_or((&item.value, ""));
+        // only snippets use `|` as the cursor mark; file names may contain one
+        let (head, tail) = if item.kind == Kind::Short {
+            (head, tail)
+        } else {
+            (item.value.as_str(), "")
+        };
         // only type what is missing, to avoid visible deleting
         let mut send = match head.strip_prefix(&token) {
             Some(rest) => rest.as_bytes().to_vec(),
@@ -383,10 +441,9 @@ impl Ui {
         // Ctrl+Space sends ASCII NUL (0x00)
         if input == b"\x00" {
             if self.list.is_some() {
-                self.details = !self.details;
+                self.details = Some(!self.shown);
             } else {
                 self.force = true;
-                self.details = false;
             }
             self.typed = true;
             return vec![];
@@ -535,6 +592,7 @@ pub fn wrap(shell: &str) -> i32 {
     let _ = write!(stdout, "{}\x1b[H", "\n".repeat(ws.ws_row as usize));
 
     let (ask, answers) = worker();
+    let (ask_doc, doc_answers) = doc_worker();
     let mut ui = Ui {
         screen: vt100::Parser::new(ws.ws_row, ws.ws_col, 0),
         carry: vec![],
@@ -542,7 +600,8 @@ pub fn wrap(shell: &str) -> i32 {
         typed: false,
         fresh: false,
         enabled: true,
-        details: false,
+        details: None,
+        shown: false,
         force: false,
         line: String::new(),
         list: None,
@@ -552,8 +611,9 @@ pub fn wrap(shell: &str) -> i32 {
         cwd: ".".into(),
         env: None,
         env_file: env_file.clone(),
-        specs: Specs::load(),
-        cached_detail: None,
+        docs: HashMap::new(),
+        asked: String::new(),
+        ask_doc,
     };
     let (mut seq, mut waiting) = (0u64, false);
     let mut pending: Vec<u8> = vec![]; // input not yet accepted by the shell
@@ -573,7 +633,15 @@ pub fn wrap(shell: &str) -> i32 {
                 revents: 0,
             },
         ];
-        unsafe { libc::poll(fds.as_mut_ptr(), 2, if waiting { 10 } else { -1 }) };
+        let reading = !ui.asked.is_empty() && !ui.docs.contains_key(&ui.asked);
+        let timeout = if waiting {
+            10
+        } else if reading {
+            40
+        } else {
+            -1
+        };
+        unsafe { libc::poll(fds.as_mut_ptr(), 2, timeout) };
         let mut out = vec![];
         let mut redraw = false;
 
@@ -664,6 +732,14 @@ pub fn wrap(shell: &str) -> i32 {
                     redraw = true;
                 }
             }
+        }
+
+        while let Ok((key, text)) = doc_answers.try_recv() {
+            if ui.shown && key == ui.asked {
+                ui.erase(&mut out);
+                redraw = true;
+            }
+            ui.docs.insert(key, text);
         }
 
         if redraw {
