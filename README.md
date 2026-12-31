@@ -33,7 +33,7 @@ Nudge wraps your existing **bash 4.4+** or **zsh** session inside a lightweight 
 
 ```sh
 curl -fsSL https://scinolimits.github.io/Nudge/public.key | sudo gpg --dearmor --yes -o /usr/share/keyrings/nudge.gpg
-echo "deb [arch=amd64 signed-by=/usr/share/keyrings/nudge.gpg] https://scinolimits.github.io/Nudge stable main" | sudo tee /etc/apt/sources.list.d/nudge.list
+echo "deb [signed-by=/usr/share/keyrings/nudge.gpg] https://scinolimits.github.io/Nudge stable main" | sudo tee /etc/apt/sources.list.d/nudge.list
 sudo apt update && sudo apt install nudge
 nudge setup
 ```

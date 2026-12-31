@@ -5,11 +5,40 @@ on:
 permissions:
   contents: write
 jobs:
-  deb:
-    runs-on: ubuntu-24.04
+  build:
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            os: ubuntu-22.04
+          - arch: arm64
+            os: ubuntu-22.04-arm
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - name: Ensure Rust toolchain
+        run: |
+          if ! command -v cargo >/dev/null 2>&1; then
+            curl -fsSL https://rustup.rs | sh -s -- -y
+            echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          fi
       - run: cargo test && sh scripts/build-deb.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deb-${{ matrix.arch }}
+          path: dist/*.deb
+
+  publish:
+    needs: build
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: deb-*
+          merge-multiple: true
+          path: dist/
+
       - run: gh release create "$GITHUB_REF_NAME" dist/*.deb --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
@@ -17,7 +46,7 @@ jobs:
       - name: Import GPG key
         run: |
           echo "${{ secrets.GPG_PRIVATE_KEY }}" | gpg --batch --import
-          mkdir -p docs/pool/main/n/nudge docs/dists/stable/main/binary-amd64
+          mkdir -p docs/pool/main/n/nudge docs/dists/stable/main/binary-amd64 docs/dists/stable/main/binary-arm64
           gpg --armor --export > docs/public.key
 
       - name: Build APT repository in /docs
@@ -26,14 +55,16 @@ jobs:
           cp dist/*.deb docs/pool/main/n/nudge/
           (
             cd docs
-            dpkg-scanpackages --arch amd64 pool/ > dists/stable/main/binary-amd64/Packages
-            gzip -k -f dists/stable/main/binary-amd64/Packages
+            for arch in amd64 arm64; do
+              dpkg-scanpackages --arch "$arch" pool/ > "dists/stable/main/binary-${arch}/Packages"
+              gzip -k -f "dists/stable/main/binary-${arch}/Packages"
+            done
             apt-ftparchive \
               -o APT::FTPArchive::Release::Origin="Nudge" \
               -o APT::FTPArchive::Release::Label="Nudge" \
               -o APT::FTPArchive::Release::Suite="stable" \
               -o APT::FTPArchive::Release::Codename="stable" \
-              -o APT::FTPArchive::Release::Architectures="amd64" \
+              -o APT::FTPArchive::Release::Architectures="amd64 arm64" \
               -o APT::FTPArchive::Release::Components="main" \
               release dists/stable > dists/stable/Release
             gpg --batch --yes -abs -o dists/stable/Release.gpg dists/stable/Release
