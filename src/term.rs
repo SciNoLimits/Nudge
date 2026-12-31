@@ -1,5 +1,9 @@
 //! Runs the shell inside a pseudo-terminal and paints suggestions over it.
-use crate::{config::Config, engine::{cache_dir, Item, Specs}, ui};
+use crate::{
+    config::Config,
+    engine::{cache_dir, Item, Specs},
+    ui,
+};
 use std::fs::File;
 use std::io::{Read, Write};
 use std::mem::{zeroed, ManuallyDrop};
@@ -12,25 +16,41 @@ use std::time::Duration;
 
 const MARK: &[u8] = b"\x1b]697;";
 static RESIZED: AtomicBool = AtomicBool::new(false);
-extern "C" fn on_resize(_: libc::c_int) { RESIZED.store(true, Ordering::Relaxed) }
+extern "C" fn on_resize(_: libc::c_int) {
+    RESIZED.store(true, Ordering::Relaxed)
+}
 
 struct Raw(libc::termios);
 impl Drop for Raw {
-    fn drop(&mut self) { unsafe { libc::tcsetattr(0, libc::TCSADRAIN, &self.0) }; }
+    fn drop(&mut self) {
+        unsafe { libc::tcsetattr(0, libc::TCSADRAIN, &self.0) };
+    }
 }
 
 fn winsize() -> libc::winsize {
     let mut ws: libc::winsize = unsafe { zeroed() };
     unsafe { libc::ioctl(0, libc::TIOCGWINSZ, &mut ws) };
-    if ws.ws_row == 0 { ws.ws_row = 24; ws.ws_col = 80 }
+    if ws.ws_row == 0 {
+        ws.ws_row = 24;
+        ws.ws_col = 80;
+    }
     ws
 }
 
-struct Reply { seq: u64, len: usize, items: Vec<Item>, hints: Vec<String>, rich_docs: Vec<String> }
+struct Reply {
+    seq: u64,
+    len: usize,
+    items: Vec<Item>,
+    hints: Vec<String>,
+    rich_docs: Vec<String>,
+}
 
 /// Completion runs on its own thread so a slow generator never delays typing.
 /// Only this thread touches the process environment and directory.
-fn worker() -> (std::sync::mpsc::Sender<(u64, String, String, Option<Vec<u8>>)>, Receiver<Reply>) {
+fn worker() -> (
+    std::sync::mpsc::Sender<(u64, String, String, Option<Vec<u8>>)>,
+    Receiver<Reply>,
+) {
     let (tx, requests) = channel::<(u64, String, String, Option<Vec<u8>>)>();
     let (replies, rx) = channel();
     std::thread::spawn(move || {
@@ -43,15 +63,28 @@ fn worker() -> (std::sync::mpsc::Sender<(u64, String, String, Option<Vec<u8>>)>,
             }
             for pair in env.unwrap_or_default().split(|b| *b == 0) {
                 if let Some((k, v)) = String::from_utf8_lossy(pair).split_once('=') {
-                    if !k.is_empty() { std::env::set_var(k, v) }
+                    if !k.is_empty() {
+                        std::env::set_var(k, v);
+                    }
                 }
             }
             let _ = std::env::set_current_dir(&req.2);
-            let (len, items) = specs.suggest(&req.1, Config::load().fuzzy);
+            let fuzzy = Config::load().fuzzy;
+            let (len, items) = specs.suggest(&req.1, fuzzy);
             let hints = items.iter().map(|i| specs.hint(&req.1, &i.value)).collect();
             let rich_docs = items.iter().map(|i| specs.rich_doc(&req.1, i)).collect();
-            if replies.send(Reply { seq: req.0, len, items, hints, rich_docs }).is_err() { break }
-
+            if replies
+                .send(Reply {
+                    seq: req.0,
+                    len,
+                    items,
+                    hints,
+                    rich_docs,
+                })
+                .is_err()
+            {
+                break;
+            }
         }
     });
     (tx, rx)
@@ -79,9 +112,16 @@ struct Ui {
 impl Ui {
     fn row_text(&self, row: u16, from: u16, to: u16) -> String {
         let s = self.screen.screen();
-        (from..to).filter_map(|c| s.cell(row, c))
+        (from..to)
+            .filter_map(|c| s.cell(row, c))
             .filter(|c| !c.is_wide_continuation())
-            .map(|c| if c.has_contents() { c.contents() } else { " ".into() })
+            .map(|c| {
+                if c.has_contents() {
+                    c.contents()
+                } else {
+                    " ".into()
+                }
+            })
             .collect()
     }
 
@@ -89,14 +129,24 @@ impl Ui {
     fn input(&self) -> Option<String> {
         let (_, col, prefix) = self.start.as_ref()?;
         let s = self.screen.screen();
-        if s.alternate_screen() { return None }
+        if s.alternate_screen() {
+            return None;
+        }
         let (row, cur) = s.cursor_position();
         let width = s.size().1;
-        let first = (row.saturating_sub(8)..=row).rev().find(|r| self.row_text(*r, 0, *col) == *prefix && (*r < row || cur >= *col))?;
+        let first = (row.saturating_sub(8)..=row)
+            .rev()
+            .find(|r| self.row_text(*r, 0, *col) == *prefix && (*r < row || cur >= *col))?;
         let mut text = String::new();
         for r in first..=row {
-            if r < row && !s.row_wrapped(r) { return None }
-            text += &self.row_text(r, if r == first { *col } else { 0 }, if r == row { cur } else { width });
+            if r < row && !s.row_wrapped(r) {
+                return None;
+            }
+            text += &self.row_text(
+                r,
+                if r == first { *col } else { 0 },
+                if r == row { cur } else { width },
+            );
         }
         Some(text)
     }
@@ -108,7 +158,10 @@ impl Ui {
         let mut at = 0;
         while at < data.len() {
             let rest = &data[at..];
-            let Some(esc) = rest.iter().position(|b| *b == 0x1b) else { self.pass(rest, out); break };
+            let Some(esc) = rest.iter().position(|b| *b == 0x1b) else {
+                self.pass(rest, out);
+                break;
+            };
             self.pass(&rest[..esc], out);
             let seq = &rest[esc..];
             let n = seq.len().min(MARK.len());
@@ -123,8 +176,14 @@ impl Ui {
                     self.mark(&body);
                     at += esc + end + 1;
                 }
-                _ if seq.len() < 4096 => { self.carry = seq.to_vec(); break }
-                _ => { self.pass(seq, out); break }
+                _ if seq.len() < 4096 => {
+                    self.carry = seq.to_vec();
+                    break;
+                }
+                _ => {
+                    self.pass(seq, out);
+                    break;
+                }
             }
         }
     }
@@ -152,72 +211,72 @@ impl Ui {
 
     /// Puts back the rows that the panel covered.
     fn erase(&mut self, out: &mut Vec<u8>) {
-        if self.drawn.is_empty() { return }
+        if self.drawn.is_empty() {
+            return;
+        }
         let s = self.screen.screen();
-        let (height, cols) = s.size();
-        let rows: Vec<Vec<u8>> = s.rows_formatted(0, cols).collect();
+        let rows: Vec<Vec<u8>> = s.rows_formatted(0, s.size().1).collect();
         out.extend_from_slice(b"\x1b7");
         for r in self.drawn.drain(..) {
-            if r >= height { continue }
-            out.extend_from_slice(format!("\x1b[{};1H\x1b[0m\x1b[49m\x1b[2K", r + 1).as_bytes());
+            out.extend_from_slice(format!("\x1b[{};1H\x1b[0m\x1b[2K", r + 1).as_bytes());
             if let Some(row) = rows.get(r as usize) {
                 out.extend_from_slice(row);
-                out.extend_from_slice(b"\x1b[0m\x1b[49m");
             }
         }
-        out.extend_from_slice(b"\x1b[0m\x1b[49m\x1b8");
+        out.extend_from_slice(b"\x1b[0m\x1b8");
     }
-
 
     /// Draws below the cursor, or above it near the bottom, plus a side doc card when `details` is active.
     fn draw(&mut self, out: &mut Vec<u8>) {
-        self.drawn.clear();
-        let Some(list) = self.list.as_ref().filter(|l| !l.items.is_empty()) else { return };
-        let screen = self.screen.screen();
-        if screen.alternate_screen() { return }
-
+        let Some(list) = self.list.as_ref().filter(|l| !l.items.is_empty()) else {
+            return;
+        };
+        let sel = self.sel.min(list.items.len() - 1);
+        self.sel = sel;
         let cfg = Config::load();
-        let (row, col) = screen.cursor_position();
-        let (height, cols) = screen.size();
-        if height == 0 || cols == 0 || row >= height { return }
-
-        let below = (height - row).saturating_sub(1) as usize;
-        let above = row as usize;
+        let (row, col) = self.screen.screen().cursor_position();
+        let (height, cols) = self.screen.screen().size();
+        let (below, above) = ((height.saturating_sub(row + 1)) as usize, row as usize);
 
         // +2 accounts for the top and bottom rounded borders
         let want = cfg.rows.min(list.items.len()) + 2;
         let down = below >= want || below >= above;
         let room = if down { below } else { above };
-        if room < 3 { return }
+        if room < 3 {
+            return;
+        }
 
         let visible_rows = cfg.rows.min(list.items.len()).min(room - 2);
-        let sel = self.sel.min(list.items.len() - 1);
         let top = sel.saturating_sub(visible_rows - 1);
-        let (width, lines) = ui::panel(&list.items, &list.hints, sel, visible_rows, &cfg, cols as usize);
-        if lines.is_empty() { return }
+        let (width, lines) = ui::panel(
+            &list.items,
+            &list.hints,
+            sel,
+            visible_rows,
+            &cfg,
+            cols as usize,
+        );
 
-        let anchor_len = (list.len as u16).min(col) as usize;
-        let max_left = (cols as usize).saturating_sub(width);
         let left = (col as usize)
-            .saturating_sub(anchor_len + ui::gutter(&cfg))
-            .min(max_left);
-
+            .saturating_sub(list.len + ui::gutter(&cfg))
+            .min((cols as usize).saturating_sub(width));
         let first = if down {
-            row.saturating_add(1)
+            row + 1
         } else {
             row.saturating_sub(lines.len() as u16)
         };
 
         out.extend_from_slice(b"\x1b7");
         for (n, line) in lines.iter().enumerate() {
-            let r = first.saturating_add(n as u16);
-            if r >= height { break }
-            out.extend_from_slice(format!("\x1b[{};{}H{line}\x1b[0m", r + 1, left + 1).as_bytes());
-            self.drawn.push(r);
+            let r = first + n as u16;
+            out.extend_from_slice(format!("\x1b[{};{}H{line}", r + 1, left + 1).as_bytes());
+            if !self.drawn.contains(&r) {
+                self.drawn.push(r);
+            }
         }
 
         // Render VS Code-style side documentation card when toggled with Ctrl+Space
-        if self.details && cfg.desc {
+        if self.details {
             let right_space = (cols as usize).saturating_sub(left + width);
             let left_space = left;
             let (doc_left, avail_w) = if right_space >= 22 || right_space >= left_space {
@@ -226,31 +285,31 @@ impl Ui {
                 (0, left_space)
             };
 
-            // Align top of doc card with the currently highlighted row
-            let sel_in_view = sel.saturating_sub(top).min(visible_rows.saturating_sub(1));
-            let anchor_row = first.saturating_add((sel_in_view + 1) as u16);
+            let sel_offset = (sel.saturating_sub(top) + 1) as u16;
+            let anchor_row = first + sel_offset;
             let max_doc_rows = (height.saturating_sub(anchor_row)) as usize;
-
-            let hint = list.hints.get(sel).map(String::as_str).unwrap_or("");
-            let rich_desc = list.rich_docs.get(sel).map(String::as_str).unwrap_or("");
 
             if let Some((card_w, card_lines)) = ui::doc_card(
                 &list.items[sel],
-                hint,
-                rich_desc,
+                &list.hints[sel],
+                &list.rich_docs[sel],
                 avail_w,
                 max_doc_rows,
                 &cfg,
             ) {
                 let actual_left = if doc_left == 0 && left_space > card_w {
-                    left.saturating_sub(card_w)
+                    left - card_w
                 } else {
-                    doc_left.min((cols as usize).saturating_sub(card_w))
+                    doc_left
                 };
                 for (n, cline) in card_lines.iter().enumerate() {
-                    let r = anchor_row.saturating_add(n as u16);
-                    if r >= height { break }
-                    out.extend_from_slice(format!("\x1b[{};{}H{cline}\x1b[0m", r + 1, actual_left + 1).as_bytes());
+                    let r = anchor_row + n as u16;
+                    if r >= height {
+                        break;
+                    }
+                    out.extend_from_slice(
+                        format!("\x1b[{};{}H{cline}", r + 1, actual_left + 1).as_bytes(),
+                    );
                     if !self.drawn.contains(&r) {
                         self.drawn.push(r);
                     }
@@ -258,10 +317,8 @@ impl Ui {
             }
         }
 
-        out.extend_from_slice(b"\x1b[0m\x1b8");
+        out.extend_from_slice(b"\x1b8");
     }
-
-
 
     fn close(&mut self) {
         self.list = None;
@@ -270,26 +327,42 @@ impl Ui {
         self.force = false;
     }
 
-
     /// The word being completed.
     fn word(&self, len: usize) -> String {
-        self.line.chars().skip(self.line.chars().count().saturating_sub(len)).collect()
+        self.line
+            .chars()
+            .skip(self.line.chars().count().saturating_sub(len))
+            .collect()
     }
 
     /// The keystrokes that turn the current word into the selected suggestion.
     fn accept(&mut self) -> Vec<u8> {
-        let Some(list) = &self.list else { return vec![] };
-        let item = &list.items[self.sel];
+        let Some(list) = &self.list else {
+            return vec![];
+        };
+        if list.items.is_empty() {
+            return vec![];
+        }
+        let sel = self.sel.min(list.items.len() - 1);
+        let item = &list.items[sel];
         let token = self.word(list.len);
         let (head, tail) = item.value.split_once('|').unwrap_or((&item.value, ""));
         // only type what is missing, to avoid visible deleting
         let mut send = match head.strip_prefix(&token) {
             Some(rest) => rest.as_bytes().to_vec(),
-            None => { let mut v = vec![0x7f; list.len]; v.extend_from_slice(head.as_bytes()); v }
+            None => {
+                let mut v = vec![0x7f; list.len];
+                v.extend_from_slice(head.as_bytes());
+                v
+            }
         };
         send.extend_from_slice(tail.as_bytes());
-        if tail.is_empty() && !head.ends_with(['/', '=']) { send.push(b' ') }
-        for _ in tail.chars() { send.extend_from_slice(b"\x1b[D") }
+        if tail.is_empty() && !head.ends_with(['/', '=']) {
+            send.push(b' ');
+        }
+        for _ in tail.chars() {
+            send.extend_from_slice(b"\x1b[D");
+        }
         self.typed = tail.is_empty();
         self.fresh = false;
         self.close();
@@ -300,7 +373,7 @@ impl Ui {
     fn key(&mut self, input: &[u8]) -> Vec<u8> {
         // Ctrl+Space sends ASCII NUL (0x00)
         if input == b"\x00" {
-            if !self.drawn.is_empty() && self.list.is_some() {
+            if self.list.is_some() {
                 self.details = !self.details;
             } else {
                 self.force = true;
@@ -309,12 +382,15 @@ impl Ui {
             self.typed = true;
             return vec![];
         }
-
-        if self.list.is_some() {
-            let count = self.list.as_ref().unwrap().items.len();
+        if let Some(list) = &self.list {
+            let count = list.items.len();
             match input {
-                b"\x1b[A" | b"\x1bOA" if self.sel > 0 => {
-                    self.sel -= 1;
+                b"\x1b[A" | b"\x1bOA" if count > 0 => {
+                    self.sel = if self.sel == 0 {
+                        count - 1
+                    } else {
+                        self.sel - 1
+                    };
                     self.moved = true;
                     self.typed = true;
                     return vec![];
@@ -334,43 +410,61 @@ impl Ui {
                     return vec![];
                 }
                 b"\t" => return self.accept(),
-                b"\r" | b"\x1bOM" if self.fresh && enter_accepts(&self.list.as_ref().unwrap().items[self.sel], &self.word(self.list.as_ref().unwrap().len), self.moved) => {
+                b"\r" | b"\x1bOM"
+                    if count > 0
+                        && self.fresh
+                        && enter_accepts(
+                            &list.items[self.sel.min(count - 1)],
+                            &self.word(list.len),
+                            self.moved,
+                        ) =>
+                {
                     return self.accept();
                 }
                 _ => {}
             }
         }
         self.fresh = false;
-        self.typed = matches!(input, [0x7f] | [8] | [0x17]) || (!input.is_empty() && input.iter().all(|b| *b >= 32 && *b != 127));
+        self.typed = matches!(input, [0x7f] | [8] | [0x17])
+            || (!input.is_empty() && input.iter().all(|b| *b >= 32 && *b != 127));
         input.to_vec()
     }
-
-
 }
 
 /// Enter inserts the highlighted row, unless what is typed should simply run.
 fn enter_accepts(item: &Item, word: &str, moved: bool) -> bool {
-    if moved { return true }
-    if word.is_empty() { return item.enter == 2 }
-    if item.enter == 0 || word.ends_with(['/', '=']) { return false }
-    let lower_val = item.value.to_lowercase();
-    let lower_word = word.to_lowercase();
-    lower_val.starts_with(&lower_word) || (!item.hits.is_empty() && lower_val != lower_word)
+    if moved {
+        return true;
+    }
+    if word.is_empty() {
+        return item.enter == 2;
+    }
+    item.enter > 0
+        && !word.ends_with(['/', '='])
+        && item.value.to_lowercase().starts_with(&word.to_lowercase())
 }
-
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
     fn enter(line: &str) -> bool {
         let (len, items) = Specs::load().suggest(line, true);
-        let word: String = line.chars().skip(line.len() - len).collect();
-        items.first().map_or(false, |i| enter_accepts(i, &word, false))
+        let count = line.chars().count();
+        let word: String = line.chars().skip(count.saturating_sub(len)).collect();
+        items
+            .first()
+            .map_or(false, |i| enter_accepts(i, &word, false))
     }
+
     #[test]
     fn enter_inserts_or_runs() {
-        for line in ["git ", "git chec", "ros2 topic "] { assert!(enter(line), "{line}") }
-        for line in ["git status", "git status ", "git commit", "cd ", "ls -zz"] { assert!(!enter(line), "{line}") }
+        for line in ["git ", "git chec", "ros2 topic "] {
+            assert!(enter(line), "{line}");
+        }
+        for line in ["git status", "git status ", "git commit", "cd ", "ls -zz"] {
+            assert!(!enter(line), "{line}");
+        }
     }
 }
 
@@ -380,17 +474,31 @@ pub fn wrap(shell: &str) -> i32 {
     let (mut master, mut slave): (RawFd, RawFd) = (0, 0);
     let mut saved: libc::termios = unsafe { zeroed() };
     if unsafe { libc::tcgetattr(0, &mut saved) } != 0
-        || unsafe { libc::openpty(&mut master, &mut slave, std::ptr::null_mut(), &saved, &ws) } != 0 { return 222 }
+        || unsafe { libc::openpty(&mut master, &mut slave, std::ptr::null_mut(), &saved, &ws) } != 0
+    {
+        return 222;
+    }
     unsafe { libc::fcntl(master, libc::F_SETFD, libc::FD_CLOEXEC) };
-    let tty = unsafe { std::ffi::CStr::from_ptr(libc::ttyname(slave)) }.to_string_lossy().into_owned();
-    let dir = std::env::var("XDG_RUNTIME_DIR").map(Into::into).unwrap_or_else(|_| cache_dir());
+    let tty = unsafe { std::ffi::CStr::from_ptr(libc::ttyname(slave)) }
+        .to_string_lossy()
+        .into_owned();
+    let dir = std::env::var("XDG_RUNTIME_DIR")
+        .map(Into::into)
+        .unwrap_or_else(|_| cache_dir());
     let _ = std::fs::create_dir_all(&dir);
-    let env_file = dir.join(format!("nudge-{}.env", std::process::id())).display().to_string();
+    let env_file = dir
+        .join(format!("nudge-{}.env", std::process::id()))
+        .display()
+        .to_string();
     let slave = unsafe { File::from_raw_fd(slave) };
     let mut cmd = Command::new(shell);
     cmd.env("NUDGE_TTY", &tty).env("NUDGE_ENV", &env_file);
-    let (Ok(a), Ok(b)) = (slave.try_clone(), slave.try_clone()) else { return 222 };
-    cmd.stdin(Stdio::from(a)).stdout(Stdio::from(b)).stderr(Stdio::from(slave));
+    let (Ok(a), Ok(b)) = (slave.try_clone(), slave.try_clone()) else {
+        return 222;
+    };
+    cmd.stdin(Stdio::from(a))
+        .stdout(Stdio::from(b))
+        .stderr(Stdio::from(slave));
     unsafe {
         cmd.pre_exec(|| {
             libc::setsid();
@@ -398,13 +506,19 @@ pub fn wrap(shell: &str) -> i32 {
             Ok(())
         });
     }
-    let Ok(mut child) = cmd.spawn() else { return 222 };
+    let Ok(mut child) = cmd.spawn() else {
+        return 222;
+    };
     drop(cmd); // closes our copies of the slave side
+
     let mut raw = saved;
     unsafe {
         libc::cfmakeraw(&mut raw);
         libc::tcsetattr(0, libc::TCSADRAIN, &raw);
-        libc::signal(libc::SIGWINCH, on_resize as extern "C" fn(libc::c_int) as libc::sighandler_t);
+        libc::signal(
+            libc::SIGWINCH,
+            on_resize as extern "C" fn(libc::c_int) as libc::sighandler_t,
+        );
         libc::fcntl(master, libc::F_SETFL, libc::O_NONBLOCK);
     }
     let _restore = Raw(saved);
@@ -436,12 +550,25 @@ pub fn wrap(shell: &str) -> i32 {
     let (mut seq, mut waiting) = (0u64, false);
     let mut pending: Vec<u8> = vec![]; // input not yet accepted by the shell
     let mut buf = [0u8; 16384];
+
     loop {
         let events = libc::POLLIN | if pending.is_empty() { 0 } else { libc::POLLOUT };
-        let mut fds = [libc::pollfd { fd: 0, events: libc::POLLIN, revents: 0 }, libc::pollfd { fd: master, events, revents: 0 }];
+        let mut fds = [
+            libc::pollfd {
+                fd: 0,
+                events: libc::POLLIN,
+                revents: 0,
+            },
+            libc::pollfd {
+                fd: master,
+                events,
+                revents: 0,
+            },
+        ];
         unsafe { libc::poll(fds.as_mut_ptr(), 2, if waiting { 10 } else { -1 }) };
         let mut out = vec![];
         let mut redraw = false;
+
         if RESIZED.swap(false, Ordering::Relaxed) {
             let ws = winsize();
             unsafe { libc::ioctl(master, libc::TIOCSWINSZ, &ws) };
@@ -450,9 +577,12 @@ pub fn wrap(shell: &str) -> i32 {
             ui.typed = false;
             ui.close();
         }
+
         if fds[0].revents != 0 {
             let n = stdin.read(&mut buf).unwrap_or(0);
-            if n == 0 { break }
+            if n == 0 {
+                break;
+            }
             pending.extend(ui.key(&buf[..n]));
             if !ui.typed {
                 ui.erase(&mut out);
@@ -461,6 +591,7 @@ pub fn wrap(shell: &str) -> i32 {
                 ui.erase(&mut out);
                 redraw = true;
                 if ui.force && ui.enabled {
+                    ui.force = false;
                     if let Some(line) = ui.input() {
                         seq += 1;
                         ui.line = line.clone();
@@ -470,9 +601,13 @@ pub fn wrap(shell: &str) -> i32 {
                 }
             }
         }
+
         if !pending.is_empty() {
-            if let Ok(n) = pty.write(&pending) { pending.drain(..n); }
+            if let Ok(n) = pty.write(&pending) {
+                pending.drain(..n);
+            }
         }
+
         if fds[1].revents & (libc::POLLIN | libc::POLLHUP | libc::POLLERR) != 0 {
             match pty.read(&mut buf) {
                 Ok(0) => break,
@@ -480,10 +615,14 @@ pub fn wrap(shell: &str) -> i32 {
                     ui.erase(&mut out);
                     ui.output(&buf[..n], &mut out);
                     redraw = true;
-                    let line = if (ui.typed || ui.force) && ui.enabled { ui.input() } else { None };
-                    match line.filter(|l| ui.force || l.trim_start().contains(' ')) {
-                        Some(line) if line != ui.line || ui.force => {
-                            ui.force = false;
+                    let line = if ui.typed && ui.enabled {
+                        ui.input()
+                    } else {
+                        None
+                    };
+                    // suggestions start once the command name is finished
+                    match line.filter(|l| l.trim_start().contains(' ')) {
+                        Some(line) if line != ui.line => {
                             seq += 1;
                             ui.line = line.clone();
                             let _ = ask.send((seq, line, ui.cwd.clone(), ui.env.take()));
@@ -497,10 +636,15 @@ pub fn wrap(shell: &str) -> i32 {
                 Err(_) => break,
             }
         }
+
         if waiting {
             // a short wait lets the echo and the panel go out in one write
-            let mut reply = answers.recv_timeout(Duration::from_millis(if redraw { 15 } else { 0 })).ok();
-            while let Ok(newer) = answers.try_recv() { reply = Some(newer) }
+            let mut reply = answers
+                .recv_timeout(Duration::from_millis(if redraw { 15 } else { 0 }))
+                .ok();
+            while let Ok(newer) = answers.try_recv() {
+                reply = Some(newer);
+            }
             if let Some(r) = reply.filter(|r| r.seq == seq) {
                 waiting = false;
                 if !ui.line.is_empty() {
@@ -513,14 +657,20 @@ pub fn wrap(shell: &str) -> i32 {
                 }
             }
         }
-        if redraw { ui.draw(&mut out) }
+
+        if redraw {
+            ui.draw(&mut out);
+        }
         if !out.is_empty() {
             let mut frame = b"\x1b[?2026h".to_vec(); // synchronised update where supported
             frame.append(&mut out);
             frame.extend_from_slice(b"\x1b[?2026l");
-            if stdout.write_all(&frame).is_err() { break }
+            if stdout.write_all(&frame).is_err() {
+                break;
+            }
         }
     }
+
     let _ = std::fs::remove_file(env_file);
     child.wait().ok().and_then(|s| s.code()).unwrap_or(0)
 }
