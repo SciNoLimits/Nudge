@@ -105,44 +105,59 @@ fn fit(s: &str, width: usize) -> String {
 }
 
 fn wrap_text(s: &str, width: usize, max_lines: usize) -> Vec<String> {
-    if width == 0 {
+    if width == 0 || max_lines == 0 {
         return vec![];
     }
     let mut lines = Vec::new();
-    let mut cur = String::new();
-    let mut cur_len = 0;
 
-    for word in s.split_whitespace() {
-        let wlen = word.chars().count();
-        if cur_len == 0 {
-            if wlen > width {
-                lines.push(fit(word, width));
-            } else {
-                cur.push_str(word);
-                cur_len = wlen;
-            }
-        } else if cur_len + 1 + wlen <= width {
-            cur.push(' ');
-            cur.push_str(word);
-            cur_len += 1 + wlen;
-        } else {
-            lines.push(fit(&cur, width));
-            cur.clear();
-            if wlen > width {
-                lines.push(fit(word, width));
-                cur_len = 0;
-            } else {
-                cur.push_str(word);
-                cur_len = wlen;
-            }
-        }
+    for paragraph in s.lines() {
         if lines.len() >= max_lines {
             break;
         }
+        let trimmed = paragraph.trim();
+        if trimmed.is_empty() {
+            if !lines.is_empty() {
+                lines.push(" ".repeat(width));
+            }
+            continue;
+        }
+
+        let mut cur = String::new();
+        let mut cur_len = 0;
+
+        for word in trimmed.split_whitespace() {
+            let wlen = word.chars().count();
+            if cur_len == 0 {
+                if wlen > width {
+                    lines.push(fit(word, width));
+                } else {
+                    cur.push_str(word);
+                    cur_len = wlen;
+                }
+            } else if cur_len + 1 + wlen <= width {
+                cur.push(' ');
+                cur.push_str(word);
+                cur_len += 1 + wlen;
+            } else {
+                lines.push(fit(&cur, width));
+                cur.clear();
+                if wlen > width {
+                    lines.push(fit(word, width));
+                    cur_len = 0;
+                } else {
+                    cur.push_str(word);
+                    cur_len = wlen;
+                }
+            }
+            if lines.len() >= max_lines {
+                break;
+            }
+        }
+        if !cur.is_empty() && lines.len() < max_lines {
+            lines.push(fit(&cur, width));
+        }
     }
-    if !cur.is_empty() && lines.len() < max_lines {
-        lines.push(fit(&cur, width));
-    }
+
     if lines.is_empty() {
         lines.push(" ".repeat(width));
     }
@@ -304,44 +319,80 @@ pub fn panel(
     (width, out)
 }
 
+fn kind_label(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Cmd => "Command",
+        Kind::Sub => "Subcommand",
+        Kind::Flag => "Option / Flag",
+        Kind::Short => "Snippet",
+        Kind::File => "File",
+        Kind::Dir => "Directory",
+        Kind::Branch => "Git Branch",
+        Kind::Current => "Active Branch",
+        Kind::Target => "Build Target",
+        Kind::Value => "Argument",
+        Kind::Var => "Env Variable",
+    }
+}
+
 /// Builds the side documentation box for the selected item.
 pub fn doc_card(
     item: &Item,
+    hint: &str,
+    rich_desc: &str,
     max_width: usize,
     max_rows: usize,
     cfg: &Config,
 ) -> Option<(usize, Vec<String>)> {
-    if max_width < 18 || max_rows < 3 {
+    if max_width < 22 || max_rows < 4 {
         return None;
     }
     let t = palette(&cfg.theme);
-    let clean_desc: String = item.desc.chars().filter(|c| !c.is_control()).collect();
     let title = item.value.replace('|', "msg");
 
-    let card_w = max_width.min(46);
+    let card_w = max_width.min(58);
     let inner = card_w - 2;
-    let text_w = inner.saturating_sub(4); // " " + title + " " + "×" + " "
+    let text_w = inner.saturating_sub(2); // 1 left space + 1 right space
 
-    let body = if clean_desc.is_empty() {
-        "No documentation available.".to_string()
+    let body = if rich_desc.trim().is_empty() {
+        "No additional documentation available.".to_string()
     } else {
-        clean_desc
+        rich_desc
+            .chars()
+            .filter(|c| !c.is_control() || *c == '\n')
+            .collect()
     };
 
-    let body_lines = wrap_text(&body, inner.saturating_sub(2), max_rows.saturating_sub(3).max(1));
+    let body_lines = wrap_text(&body, text_w, max_rows.saturating_sub(4).max(1));
     let h_bar = H.to_string().repeat(inner);
     let border_style = format!("\x1b[0m{}{}", bg_rgb(t.bg), fg_rgb(t.border));
-    let mut out = Vec::with_capacity(body_lines.len() + 3);
+    let mut out = Vec::with_capacity(body_lines.len() + 4);
 
+    // 1. Top rounded border
     out.push(format!("{border_style}{TL}{h_bar}{TR}\x1b[0m"));
 
-    let header_title = fit(&title, text_w);
+    // 2. Title row: " " + title (padded to inner - 4) + " × " == inner cells
+    let title_w = inner.saturating_sub(4);
+    let header_title = fit(&title, title_w);
     out.push(format!(
         "{border_style}{V}{} \x1b[1m{header_title}\x1b[22m {}× {border_style}{V}\x1b[0m",
         bg_rgb(t.bg) + &fg_rgb(t.match_fg),
         fg_rgb(t.dim),
     ));
 
+    // 3. Subtitle row: " " + meta (padded to text_w) + " " == inner cells
+    let meta = if hint.is_empty() {
+        kind_label(item.kind).to_string()
+    } else {
+        format!("{}  {}", kind_label(item.kind), hint)
+    };
+    let meta_fit = fit(&meta, text_w);
+    out.push(format!(
+        "{border_style}{V}{}\x1b[3m {meta_fit} \x1b[23m{border_style}{V}\x1b[0m",
+        bg_rgb(t.bg) + &fg_rgb(t.dim),
+    ));
+
+    // 4. Wrapped multi-line documentation
     for wline in body_lines {
         out.push(format!(
             "{border_style}{V}{} {wline} {border_style}{V}\x1b[0m",
@@ -349,6 +400,8 @@ pub fn doc_card(
         ));
     }
 
+    // 5. Bottom rounded border
     out.push(format!("{border_style}{BL}{h_bar}{BR}\x1b[0m"));
+
     Some((card_w, out))
 }

@@ -192,6 +192,55 @@ impl Specs {
         }
         done(&cur, found)
     }
+
+    /// Fetches detailed multi-line documentation for the side popup card.
+    pub fn rich_doc(&self, line: &str, item: &Item) -> String {
+        let (mut words, _) = tokenize(line);
+        if let Some(i) = words.iter().rposition(|w| w.chars().all(|c| ";|&".contains(c))) {
+            words.drain(..=i);
+        }
+        while words.first().map_or(false, |w| {
+            ["sudo", "time", "nohup", "env", "nice", "watch", "xargs", "exec"].contains(&w.as_str()) || w.contains('=')
+        }) {
+            words.remove(0);
+            while words.first().map_or(false, |w| w.starts_with('-')) { words.remove(0); }
+        }
+
+        let cmd = words.first().and_then(|w| w.rsplit('/').next()).unwrap_or("").to_string();
+        let target = item.value.split('|').next().unwrap_or(&item.value).trim();
+
+        // 1. For flags/options: extract the full multi-line block from the man page
+        if matches!(item.kind, Kind::Flag) && !cmd.is_empty() {
+            let mut path = vec![cmd.clone()];
+            for w in words.iter().skip(1) {
+                if !w.starts_with('-') && w != target { path.push(w.clone()); } else { break }
+            }
+            if let Some(block) = man_flag_detail(&path, target).or_else(|| man_flag_detail(&path[..1], target)) {
+                if !item.desc.is_empty() && !block.to_lowercase().contains(&item.desc.to_lowercase()) {
+                    return format!("{}\n\n{}", item.desc, block);
+                }
+                return block;
+            }
+        }
+
+        // 2. For subcommands: extract DESCRIPTION or SYNOPSIS from `man <cmd>-<subcmd>`
+        if matches!(item.kind, Kind::Sub) && !cmd.is_empty() {
+            let sub = target.split_whitespace().next().unwrap_or(target);
+            if let Some(summary) = man_summary(&[cmd.clone(), sub.to_string()]) {
+                return if item.desc.is_empty() { summary } else { format!("{}\n\n{}", item.desc, summary) };
+            }
+        }
+
+        // 3. For top-level commands: extract NAME + DESCRIPTION from `man <cmd>`
+        if matches!(item.kind, Kind::Cmd) {
+            if let Some(summary) = man_summary(&[target.to_string()]) {
+                return if item.desc.is_empty() { summary } else { format!("{}\n\n{}", item.desc, summary) };
+            }
+        }
+
+        item.desc.clone()
+    }
+
 }
 
 /// Splits into words and operators. The flag says whether the last word is still being typed.
@@ -352,6 +401,72 @@ fn man_options(path: &[String]) -> Vec<Item> {
     }
     out
 }
+
+fn man_flag_detail(path: &[String], flag: &str) -> Option<String> {
+    let safe = |p: &String| p.starts_with(|c: char| c.is_ascii_alphanumeric())
+        && p.chars().all(|c| c.is_ascii_alphanumeric() || "_.+-".contains(c));
+    if path.is_empty() || !path.iter().all(safe) { return None }
+    let page = path.join("-");
+    let text = cached(&format!("man {page}"), 7 * 86400, || run(&["man", "--", &page]));
+    let lines: Vec<&str> = text.lines().collect();
+
+    for (idx, line) in lines.iter().enumerate() {
+        let trimmed = line.trim_start();
+        let indent = line.len() - trimmed.len();
+        if indent < 2 || !trimmed.starts_with('-') { continue }
+
+        let tokens: Vec<&str> = trimmed
+            .split([' ', ',', '=', '[', '|', '<'])
+            .filter(|w| !w.is_empty())
+            .collect();
+        if !tokens.contains(&flag) { continue }
+
+        let mut out = vec![trimmed.to_string()];
+        for next in lines.iter().skip(idx + 1).take(12) {
+            let nt = next.trim();
+            if nt.is_empty() {
+                if out.len() > 1 { break }
+                continue;
+            }
+            let n_indent = next.len() - next.trim_start().len();
+            // Stop when the next option header starts at the same or lesser indentation
+            if n_indent <= indent && nt.starts_with('-') { break }
+            if n_indent < indent { break }
+            out.push(nt.to_string());
+        }
+        return Some(out.join("\n"));
+    }
+    None
+}
+
+fn man_summary(path: &[String]) -> Option<String> {
+    let safe = |p: &String| p.starts_with(|c: char| c.is_ascii_alphanumeric())
+        && p.chars().all(|c| c.is_ascii_alphanumeric() || "_.+-".contains(c));
+    if path.is_empty() || !path.iter().all(safe) { return None }
+    let page = path.join("-");
+    let text = cached(&format!("man {page}"), 7 * 86400, || run(&["man", "--", &page]));
+    if text.is_empty() { return None }
+
+    let mut section = "";
+    let mut desc_lines = Vec::new();
+    for line in text.lines() {
+        let t = line.trim();
+        if !line.starts_with(' ') && !t.is_empty() && t.chars().all(|c| !c.is_ascii_lowercase()) {
+            section = t;
+            continue;
+        }
+        if section == "DESCRIPTION" {
+            if t.is_empty() {
+                if !desc_lines.is_empty() { break }
+                continue;
+            }
+            desc_lines.push(t);
+            if desc_lines.len() >= 6 { break }
+        }
+    }
+    if desc_lines.is_empty() { None } else { Some(desc_lines.join(" ")) }
+}
+
 
 #[cfg(test)]
 mod tests {

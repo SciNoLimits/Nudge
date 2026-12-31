@@ -26,7 +26,7 @@ fn winsize() -> libc::winsize {
     ws
 }
 
-struct Reply { seq: u64, len: usize, items: Vec<Item>, hints: Vec<String> }
+struct Reply { seq: u64, len: usize, items: Vec<Item>, hints: Vec<String>, rich_docs: Vec<String> }
 
 /// Completion runs on its own thread so a slow generator never delays typing.
 /// Only this thread touches the process environment and directory.
@@ -49,7 +49,9 @@ fn worker() -> (std::sync::mpsc::Sender<(u64, String, String, Option<Vec<u8>>)>,
             let _ = std::env::set_current_dir(&req.2);
             let (len, items) = specs.suggest(&req.1, Config::load().fuzzy);
             let hints = items.iter().map(|i| specs.hint(&req.1, &i.value)).collect();
-            if replies.send(Reply { seq: req.0, len, items, hints }).is_err() { break }
+            let rich_docs = items.iter().map(|i| specs.rich_doc(&req.1, i)).collect();
+            if replies.send(Reply { seq: req.0, len, items, hints, rich_docs }).is_err() { break }
+
         }
     });
     (tx, rx)
@@ -206,7 +208,14 @@ impl Ui {
             let anchor_row = first + sel_offset;
             let max_doc_rows = (height.saturating_sub(anchor_row)) as usize;
 
-            if let Some((card_w, card_lines)) = ui::doc_card(&list.items[self.sel], avail_w, max_doc_rows, &cfg) {
+            if let Some((card_w, card_lines)) = ui::doc_card(
+                &list.items[self.sel],
+                &list.hints[self.sel],
+                &list.rich_docs[self.sel],
+                avail_w,
+                max_doc_rows,
+                &cfg,
+            ) {
                 let actual_left = if doc_left == 0 && left_space > card_w {
                     left - card_w
                 } else {
@@ -226,7 +235,7 @@ impl Ui {
         out.extend_from_slice(b"\x1b8");
     }
 
-    
+
     fn close(&mut self) {
         self.list = None;
         self.line.clear();
