@@ -75,19 +75,25 @@ fn bg_rgb((r, g, b): Rgb) -> String {
 }
 
 fn badge(kind: Kind, set: &str) -> (&'static str, Rgb) {
-    let (glyph, ascii, color) = match kind {
-        Kind::Cmd | Kind::Sub => ("⬡", "$", (175, 82, 222)),
-        Kind::Flag => ("◈", "?", (48, 209, 88)),
-        Kind::Short => ("ϟ", "!", (255, 159, 10)),
-        Kind::File => ("≡", "f", (10, 132, 255)),
-        Kind::Dir => ("▸", "d", (255, 214, 10)),
-        Kind::Branch => ("⎇", "b", (255, 69, 58)),
-        Kind::Current => ("★", "*", (255, 214, 10)),
-        Kind::Target => ("◎", "t", (255, 159, 10)),
-        Kind::Value => ("●", "v", (100, 210, 255)),
-        Kind::Var => ("$", "$", (100, 210, 255)),
+    let (nerd, unicode, ascii, color) = match kind {
+        Kind::Cmd     => ("\u{ea8c}", "⬡", "$", (177, 128, 215)), // nf-cod-symbol_method / purple
+        Kind::Sub     => ("\u{eb51}", "⬡", "$", (177, 128, 215)), // nf-cod-symbol_function / purple
+        Kind::Flag    => ("\u{f024}", "◈", "?", (117, 190, 255)), // nf-fa-flag / blue
+        Kind::Short   => ("\u{eb66}", "ϟ", "!", (238, 157, 40)),  // nf-cod-zap / amber
+        Kind::File    => ("\u{ea7b}", "≡", "f", (117, 190, 255)), // nf-cod-file / sky blue
+        Kind::Dir     => ("\u{ea83}", "▸", "d", (220, 182, 122)), // nf-cod-folder / folder tan
+        Kind::Branch  => ("\u{e725}", "⎇", "b", (241, 76, 76)),   // nf-dev-git_branch / git orange-red
+        Kind::Current => ("\u{f005}", "★", "*", (204, 167, 0)),   // nf-fa-star / gold
+        Kind::Target  => ("\u{f04fe}", "◎", "t", (244, 135, 113)), // nf-md-target / coral
+        Kind::Value   => ("\u{ea71}", "●", "v", (78, 201, 176)),  // nf-cod-symbol_enum_member / teal
+        Kind::Var     => ("\u{ea88}", "$", "$", (78, 201, 176)),  // nf-cod-symbol_variable / teal
     };
-    (if set == "ascii" { ascii } else { glyph }, color)
+    let icon = match set {
+        "nerd" => nerd,
+        "ascii" => ascii,
+        _ => unicode,
+    };
+    (icon, color)
 }
 
 fn fit(s: &str, width: usize) -> String {

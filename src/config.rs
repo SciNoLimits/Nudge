@@ -18,7 +18,7 @@ impl Config {
         let flag = || match v { "on" => Ok(true), "off" => Ok(false), _ => Err(format!("{key} must be on or off")) };
         match key {
             "theme" => self.theme = pick(&["dark", "light", "monokai"])?,
-            "icons" => self.icons = pick(&["badge", "ascii", "none"])?,
+            "icons" => self.icons = pick(&["nerd", "badge", "ascii", "none"])?,
             "rows" => self.rows = num(3, 20)?,
             "width" => self.width = num(30, 120)?,
             "desc" => self.desc = flag()?,

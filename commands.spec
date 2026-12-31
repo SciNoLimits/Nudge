@@ -23,7 +23,7 @@
 @unit = systemctl list-unit-files --no-legend | awk '{print $1}'
 @pid = ps -eo pid=,comm= | awk '{print $1 "\t" $2}'
 @proc = ps -eo comm= | sort -u
-@host = awk '$1=="Host"{for(i=2;i<=NF;i++) if($i !~ /[*?]/) print $i}' ~/.ssh/config
+@host = awk '$1=="Host"{for(i=2;i<=NF;i++) if($i ~ /[*?]/) print $i}' ~/.ssh/config
 @user = cut -d: -f1 /etc/passwd
 @group = cut -d: -f1 /etc/group
 @aptpkg = apt-cache pkgnames | head -20000
@@ -227,11 +227,16 @@ code : Editor
 vim,nano : Editor
 
 @theme = printf 'dark\nlight\nmonokai\n'
+@icons = printf 'nerd\nbadge\nascii\nnone\n'
+@toggle = printf 'on\noff\n'
+
 nudge : Autocomplete settings
  theme @theme : Change colours
  config : Show or set options
   theme @theme : Colour theme
-  icons,rows,width,border,desc,fuzzy : Option
+  icons @icons : Icon style (nerd, badge, ascii, none)
+  rows,width : Popup size
+  desc,fuzzy @toggle : Toggle feature
  on,off : Toggle in this shell
  setup : Enable or remove in your shell
  doctor : Check the setup

@@ -190,7 +190,8 @@ impl Specs {
             "br" => "branch",
             "changed" | "files" => "file",
             "dirs" => "dir",
-            "pkg" | "cpkg" => "package",
+            "pkg" | "cpkg" | "aptpkg" | "instpkg" => "package",
+            "icons" => "style",
             "none" => "value",
             o => o,
         };
