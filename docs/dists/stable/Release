@@ -1,0 +1,23 @@
+Architectures: amd64
+Codename: stable
+Components: main
+Date: Thu, 31 Dec 2026 18:18:26 +0000
+Label: Nudge
+Origin: Nudge
+Suite: stable
+MD5Sum:
+ 5f78a143ebfb41a1d090de98bb52c49f              134 Release
+ 21f30a12fc6aed093551e89b859dd83a              536 main/binary-amd64/Packages
+ cff14dff4920c23cca96293a7cbac16e              413 main/binary-amd64/Packages.gz
+SHA1:
+ 77c484b4d32d5a213a87d48034f042cedb6f6946              134 Release
+ 0ac4aba10b0acf21fdd4546776a25cf1c4bd202c              536 main/binary-amd64/Packages
+ 43d308a743347a7e5177099abb99a4362f4bbb99              413 main/binary-amd64/Packages.gz
+SHA256:
+ 78e515c3221d8770ee7a16f3cb30229911fd0bdb1846615cf705a03fd56b2cfb              134 Release
+ eef11083d7f29211165dc0c3702a19af6fdafb7868100477e327ff05862b9af9              536 main/binary-amd64/Packages
+ 2e9e51443423062c357953486afbde51880f7c51c2cc431669b2af5db533cb24              413 main/binary-amd64/Packages.gz
+SHA512:
+ b95a0004a3bd9a5c7f94557988f42583af741a3258651aae0bf41cecb0dae97dab1e4967284c3054d1a8151b42881e1d69fb2e433f35cb44703fd1e68f903846              134 Release
+ c9a4fa7d5c30a51e47c0c731b7c5146d51779f6148bb53cc2c50535e8da62cdd95de6dd8d1f2e44da64e674fece7abf0cf2d813a814410dc04b1779637acf6c7              536 main/binary-amd64/Packages
+ ab811e254601befd9ebeb9684d0e4bd8e25ff46ea514656d99f18364be15e70e2d74ee1ff766fbd55db1d2ccee8bf760141f75b0f017e060e0b2748d32e5293d              413 main/binary-amd64/Packages.gz
