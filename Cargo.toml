@@ -13,3 +13,19 @@ vt100 = "0.15"
 [profile.release]
 lto = true
 strip = true
+
+[package.metadata.deb]
+maintainer = "SciNoLimits prazwaldutta7@gmail.com"
+copyright = "2026, SciNoLimits"
+license-file = ["LICENSE", "0"]
+extended-description = """
+Fast, lightweight terminal autocomplete for Linux bash and zsh shells."""
+depends = "$auto, man-db, coreutils"
+section = "utils"
+priority = "optional"
+assets = [
+    ["target/release/nudge", "usr/bin/", "755"],
+    ["fonts/SymbolsNerdFontMono-Regular.ttf", "usr/share/fonts/truetype/nudge/", "644"],
+    ["README.md", "usr/share/doc/nudge/", "644"],
+]
+
