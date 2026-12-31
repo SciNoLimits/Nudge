@@ -42,7 +42,6 @@ struct Reply {
     len: usize,
     items: Vec<Item>,
     hints: Vec<String>,
-    rich_docs: Vec<String>,
 }
 
 /// Completion runs on its own thread so a slow generator never delays typing.
@@ -72,14 +71,12 @@ fn worker() -> (
             let fuzzy = Config::load().fuzzy;
             let (len, items) = specs.suggest(&req.1, fuzzy);
             let hints = items.iter().map(|i| specs.hint(&req.1, &i.value)).collect();
-            let rich_docs = items.iter().map(|i| specs.rich_doc(&req.1, i)).collect();
             if replies
                 .send(Reply {
                     seq: req.0,
                     len,
                     items,
                     hints,
-                    rich_docs,
                 })
                 .is_err()
             {
@@ -107,6 +104,8 @@ struct Ui {
     cwd: String,
     env: Option<Vec<u8>>,
     env_file: String,
+    specs: Specs,
+    cached_detail: Option<(usize, String)>,
 }
 
 impl Ui {
@@ -277,6 +276,15 @@ impl Ui {
 
         // Render VS Code-style side documentation card when toggled with Ctrl+Space
         if self.details {
+            let rich_desc = match &self.cached_detail {
+                Some((idx, text)) if *idx == sel => text.clone(),
+                _ => {
+                    let text = self.specs.rich_doc(&self.line, &list.items[sel]);
+                    self.cached_detail = Some((sel, text.clone()));
+                    text
+                }
+            };
+   
             let right_space = (cols as usize).saturating_sub(left + width);
             let left_space = left;
             let (doc_left, avail_w) = if right_space >= 22 || right_space >= left_space {
@@ -284,15 +292,15 @@ impl Ui {
             } else {
                 (0, left_space)
             };
-
+   
             let sel_offset = (sel.saturating_sub(top) + 1) as u16;
             let anchor_row = first + sel_offset;
             let max_doc_rows = (height.saturating_sub(anchor_row)) as usize;
-
+   
             if let Some((card_w, card_lines)) = ui::doc_card(
                 &list.items[sel],
                 &list.hints[sel],
-                &list.rich_docs[sel],
+                &rich_desc,
                 avail_w,
                 max_doc_rows,
                 &cfg,
@@ -316,6 +324,7 @@ impl Ui {
                 }
             }
         }
+
 
         out.extend_from_slice(b"\x1b8");
     }
@@ -433,15 +442,12 @@ impl Ui {
 
 /// Enter inserts the highlighted row, unless what is typed should simply run.
 fn enter_accepts(item: &Item, word: &str, moved: bool) -> bool {
-    if moved {
-        return true;
-    }
-    if word.is_empty() {
-        return item.enter == 2;
-    }
-    item.enter > 0
-        && !word.ends_with(['/', '='])
-        && item.value.to_lowercase().starts_with(&word.to_lowercase())
+    if moved { return true }
+    if word.is_empty() { return item.enter == 2 }
+    if item.enter == 0 || word.ends_with(['/', '=']) { return false }
+    let lower_val = item.value.to_lowercase();
+    let lower_word = word.to_lowercase();
+    lower_val.starts_with(&lower_word) || (!item.hits.is_empty() && lower_val != lower_word)
 }
 
 #[cfg(test)]
@@ -546,6 +552,8 @@ pub fn wrap(shell: &str) -> i32 {
         cwd: ".".into(),
         env: None,
         env_file: env_file.clone(),
+        specs: Specs::load(),
+        cached_detail: None,
     };
     let (mut seq, mut waiting) = (0u64, false);
     let mut pending: Vec<u8> = vec![]; // input not yet accepted by the shell
