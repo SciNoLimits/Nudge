@@ -6,7 +6,7 @@ pub const KEYS: [&str; 6] = ["theme", "icons", "rows", "width", "desc", "fuzzy"]
 
 impl Config {
     pub fn load() -> Config {
-        let mut c = Config { theme: "dark".into(), icons: "nerd".into(), rows: 8, width: 72, desc: true, fuzzy: true };
+        let mut c = Config { theme: "transparent".into(), icons: "nerd".into(), rows: 8, width: 72, desc: true, fuzzy: true };
         for line in fs::read_to_string(config_dir().join("config")).unwrap_or_default().lines() {
             if let Some((k, v)) = line.split_once('=') { let _ = c.set(k.trim(), v.trim()); }
         }
@@ -17,7 +17,7 @@ impl Config {
         let num = |lo: usize, hi: usize| v.parse().ok().filter(|n| (lo..=hi).contains(n)).ok_or(format!("{key} must be {lo} to {hi}"));
         let flag = || match v { "on" => Ok(true), "off" => Ok(false), _ => Err(format!("{key} must be on or off")) };
         match key {
-            "theme" => self.theme = pick(&["dark", "light", "monokai"])?,
+            "theme" => self.theme = pick(&["dark", "light", "monokai", "transparent"])?,
             "icons" => self.icons = pick(&["nerd", "badge", "ascii", "none"])?,
             "rows" => self.rows = num(3, 20)?,
             "width" => self.width = num(30, 120)?,

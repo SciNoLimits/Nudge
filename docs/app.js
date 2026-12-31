@@ -499,9 +499,7 @@
     if (activeIcon !== "badge") {
       themeCli.textContent = `nudge config icons ${activeIcon}`;
     } else {
-      themeCli.textContent = activeTheme === "transparent"
-        ? "theme = transparent (src/ui.rs)"
-        : `nudge theme ${activeTheme}`;
+      themeCli.textContent = `nudge theme ${activeTheme}`;
     }
   }
 

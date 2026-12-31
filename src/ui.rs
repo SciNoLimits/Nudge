@@ -245,7 +245,7 @@ pub fn panel(
 
     let g = gutter(cfg);
     let limit = cfg.width.min(cols.saturating_sub(2)).max(24);
-    let width = (longest + g + 5).max(40).min(limit);
+    let width = (longest + g + 4).max(40).min(limit);
     let inner = width - 2;
 
     let has_scroll = items.len() > rows;
@@ -270,7 +270,7 @@ pub fn panel(
     out.push(top_cap);
 
     // margin + left cap + icon + content + right cap + scroll column
-    let icon_cols = if cfg.icons == "none" { 0 } else { 4 };
+    let icon_cols = if cfg.icons == "none" { 0 } else { 3 };
     let content_w = inner.saturating_sub(icon_cols + 4);
 
     for (idx, (n, i)) in items.iter().enumerate().skip(top).take(rows).enumerate() {
@@ -293,7 +293,7 @@ pub fn panel(
         if cfg.icons != "none" {
             let (glyph, icon_color) = badge(i.kind, &cfg.icons);
             let ic = if selected { (222, 196, 255) } else { icon_color };
-            line += &format!("{}{glyph} {}  ", fg_rgb(ic), fg_rgb(row_fg));
+            line += &format!("{}{glyph} {} ", fg_rgb(ic), fg_rgb(row_fg));
         }
 
         let (skip, name) = label(i);
@@ -411,7 +411,7 @@ pub fn doc_card(
     out.push(top_cap);
 
     // let close_glyph = if use_nerd { "\u{f00d}" } else { "×" };
-    let title_w = inner.saturating_sub(4);
+    let title_w = inner.saturating_sub(3);
     let header_title = fit(&title, title_w);
     out.push(format!(
         "{l_edge}{} \x1b[1m{header_title}\x1b[22m {} {r_edge}",

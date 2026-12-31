@@ -1,4 +1,4 @@
-@theme = printf 'dark\nlight\nmonokai\n'
+@theme = printf 'dark\nlight\nmonokai\ntransparent\n'
 @icons = printf 'nerd\nbadge\nascii\nnone\n'
 @toggle = printf 'on\noff\n'
 

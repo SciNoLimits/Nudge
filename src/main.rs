@@ -63,7 +63,7 @@ fn main() {
         ["init", shell] => init(shell),
         ["theme"] => {
             let c = Config::load();
-            for t in ["dark", "light", "monokai"] { println!("{} {t}", if t == c.theme { "*" } else { " " }) }
+            for t in ["dark", "light", "monokai", "transparent"] { println!("{} {t}", if t == c.theme { "*" } else { " " }) }
         }
         ["theme", name] => save("theme", name),
         ["config"] => { let c = Config::load(); for k in config::KEYS { println!("{k} = {}", c.get(k)) } }
