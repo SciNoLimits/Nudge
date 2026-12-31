@@ -388,7 +388,6 @@ pub fn doc_card(
     }
 
     let t = palette(&cfg.theme);
-    let use_nerd = cfg.icons == "nerd";
     let title = item.value.replace('|', "msg");
     let card_w = max_width.min(58);
     let inner = card_w - 2;

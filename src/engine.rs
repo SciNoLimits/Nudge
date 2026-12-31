@@ -841,8 +841,8 @@ mod tests {
 
     #[test]
     fn quoting() {
-        assert_eq!(quote("a b;c"), r"a\ b;c");
+        assert_eq!(quote("a b;c"), r"a\ b\;c");
         assert_eq!(unquote(r"a\ b"), "a b");
-        assert_eq!(tokenize(r"cat a\ b | gr").0, ["cat", r"a\ b", "|", "gr"]);
+        assert_eq!(tokenize("cat a\\ b | gr").0, ["cat", r"a\ b", "|", "gr"]);
     }
 }
