@@ -71,11 +71,41 @@ fn main() {
         ["config", key, value] => save(key, value),
         ["cache", "clear"] => { let _ = std::fs::remove_dir_all(engine::cache_dir()); println!("cache cleared") }
         ["doctor"] => {
-            println!("nudge {}\ncommands with specs: {}", env!("CARGO_PKG_VERSION"), Specs::load().count());
-            println!("config: {}", engine::config_dir().display());
-            for tool in ["man", "timeout", "git", "docker", "ros2"] {
-                let found = std::env::var_os("PATH").map_or(false, |p| std::env::split_paths(&p).any(|d| d.join(tool).is_file()));
-                println!("{} {tool}", if found { "ok     " } else { "missing" });
+            let specs = Specs::load();
+            let in_path = |tool: &str| {
+                std::env::var_os("PATH")
+                    .map_or(false, |p| std::env::split_paths(&p).any(|d| d.join(tool).is_file()))
+            };
+
+            println!("Nudge v{}", env!("CARGO_PKG_VERSION"));
+            println!("Config : {}", engine::config_dir().display());
+            println!("Specs  : {} loaded", specs.count());
+
+            println!("\nSystem dependencies:");
+            for (tool, note) in [("man", "flag fallback & docs"), ("timeout", "generator safety")] {
+                let status = if in_path(tool) { "\x1b[32m✓ ok\x1b[0m     " } else { "\x1b[31m✗ missing\x1b[0m" };
+                println!("  {status}  {tool:<10} ({note})");
+            }
+
+            let mut installed = Vec::new();
+            let mut missing = Vec::new();
+            for name in specs.names() {
+                if in_path(&name) || ["cd", "pushd", "type"].contains(&name.as_str()) {
+                    installed.push(name);
+                } else {
+                    missing.push(name);
+                }
+            }
+
+            println!("\nAvailable spec commands ({}/{}):", installed.len(), specs.count());
+            for row in installed.chunks(6) {
+                let formatted: Vec<String> = row.iter().map(|s| format!("{s:<13}")).collect();
+                println!("  {}", formatted.join(""));
+            }
+
+            if !missing.is_empty() {
+                println!("\nNot installed on system ({}):", missing.len());
+                println!("  {}", missing.join(", "));
             }
         }
         ["version" | "--version" | "-V"] => println!("nudge {}", env!("CARGO_PKG_VERSION")),

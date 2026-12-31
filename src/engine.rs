@@ -441,6 +441,13 @@ impl Specs {
 
         item.desc.clone()
     }
+    
+    pub fn names(&self) -> Vec<String> {
+        let mut out: Vec<String> = self.root.sub.iter().map(|s| s.0.clone()).collect();
+        out.sort();
+        out
+    }
+
 }
 
 /// Splits into words and operators. The flag says whether the last word is still being typed.
