@@ -1369,6 +1369,19 @@ pre {
   color: #f5f5f7;
 }
 
+.cmd-box.cmd-box-multiline {
+  align-items: flex-start;
+}
+
+.cmd-box.cmd-box-multiline code {
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.65;
+  text-align: left;
+  flex: 1;
+  min-width: 0;
+}
+
 .install-note {
   margin: 12px 4px 0;
   font-size: 13.5px;
