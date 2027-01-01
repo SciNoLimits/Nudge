@@ -187,7 +187,11 @@ fn side(t: &Theme) -> String {
 
 fn display_name(item: &Item) -> String {
     let value = if matches!(item.kind, Kind::File | Kind::Dir) {
-        let end = item.value.trim_end_matches('/').rfind('/').map_or(0, |p| p + 1);
+        let end = item
+            .value
+            .trim_end_matches('/')
+            .rfind('/')
+            .map_or(0, |p| p + 1);
         &item.value[end..]
     } else {
         &item.value
@@ -272,7 +276,11 @@ pub fn panel(
     for (idx, (n, i)) in items.iter().enumerate().skip(top).take(rows).enumerate() {
         let selected = n == sel;
         let sel_bg = if selected { t.sel_bg } else { None };
-        let row_bg = if selected { bg_opt(t.sel_bg) } else { card_bg.clone() };
+        let row_bg = if selected {
+            bg_opt(t.sel_bg)
+        } else {
+            card_bg.clone()
+        };
         let row_fg = if selected { t.sel_fg } else { t.fg };
         // Rounded ends of the selection bar (need a Nerd Font).
         let cap = |glyph: char| match sel_bg {
@@ -309,11 +317,7 @@ pub fn panel(
         }
         for (k, c) in shown.chars().enumerate() {
             if i.hits.contains(&(k + skip)) && !selected {
-                line += &format!(
-                    "{}\x1b[1m{c}\x1b[22m{}",
-                    fg_rgb(t.match_fg),
-                    fg_rgb(row_fg)
-                );
+                line += &format!("{}\x1b[1m{c}\x1b[22m{}", fg_rgb(t.match_fg), fg_rgb(row_fg));
             } else {
                 line.push(c);
             }
@@ -422,9 +426,7 @@ pub fn doc_card(
     let (top_cap, bot_cap) = card_caps(width, &t);
     let edge = side(&t);
     let bg = bg_opt(t.bg);
-    let row = |style: String, text: &str| {
-        format!("{edge}{bg}{style} {text} \x1b[22;23m{edge}")
-    };
+    let row = |style: String, text: &str| format!("{edge}{bg}{style} {text} \x1b[22;23m{edge}");
     let title = fit(&clean(&display_name(item)), text_w);
     let mut out = vec![
         top_cap,
@@ -507,12 +509,24 @@ mod tests {
     fn common_subcommands_have_their_own_icon() {
         let specs = Specs::load();
         let generic = "\u{ea8c}";
+        let mut missing = Vec::new();
+
         for line in ["git ", "docker ", "cargo ", "nudge ", "gh ", "ros2 "] {
             let cmd = line.trim();
+
             for i in specs.suggest(line, true).1 {
                 let glyph = icons::pick(cmd, &i, "nerd").0;
-                assert_ne!(glyph, generic, "{line}{}", i.value);
+
+                if glyph == generic {
+                    missing.push(format!("{}{}", line, i.value));
+                }
             }
         }
+
+        assert!(
+            missing.is_empty(),
+            "Suggestions missing dedicated icons:\n{}",
+            missing.join("\n")
+        );
     }
 }
