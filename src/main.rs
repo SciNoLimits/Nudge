@@ -1,6 +1,8 @@
 mod config;
 mod engine;
 mod icons;
+mod learn;
+mod usage;
 mod term;
 mod ui;
 use config::Config;
@@ -14,6 +16,8 @@ const HELP: &str = "nudge - terminal autocomplete
   nudge on | off                           toggle in this shell
   nudge setup [--remove]                   add to or remove from your shell
   nudge doctor                             check the setup
+  nudge learn [--deep] <command>...        build a spec from --help
+  nudge forget                             reset usage ranking
   nudge cache clear                        forget cached values
   nudge init bash|zsh                      print the shell integration
   nudge complete \"<line>\"                  list suggestions as text
@@ -98,6 +102,16 @@ fn main() {
             for i in Specs::load().suggest(line, Config::load().fuzzy).1 { println!("{}\t{}", i.value, i.desc) }
         }
         ["init", shell] => init(shell),
+        ["learn", rest @ ..] if !rest.is_empty() => {
+            let deep = rest.contains(&"--deep");
+            for cmd in rest.iter().filter(|a| **a != "--deep") {
+                match learn::learn(cmd, deep) {
+                    Ok(done) => println!("{done}"),
+                    Err(e) => eprintln!("nudge: {e}"),
+                }
+            }
+        }
+        ["forget"] => { let _ = std::fs::remove_file(usage::path()); println!("usage ranking reset") }
         ["theme"] => {
             let c = Config::load();
             for t in ["dark", "light", "monokai", "transparent"] { println!("{} {t}", if t == c.theme { "*" } else { " " }) }

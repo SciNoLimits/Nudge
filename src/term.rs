@@ -1,4 +1,5 @@
 //! Runs the shell inside a pseudo-terminal and paints suggestions over it.
+use crate::usage;
 use crate::{
     config::Config,
     engine::{cache_dir, command_of, Item, Kind, Specs},
@@ -407,6 +408,7 @@ impl Ui {
         let sel = self.sel.min(list.items.len() - 1);
         let item = &list.items[sel];
         let token = self.word(list.len);
+        usage::record(&command_of(&self.line), item);
         let (head, tail) = item.value.split_once('|').unwrap_or((&item.value, ""));
         // only snippets use `|` as the cursor mark; file names may contain one
         let (head, tail) = if item.kind == Kind::Short {

@@ -1,4 +1,5 @@
 use std::collections::HashSet;
+use crate::usage::Usage;
 use std::process::{Command, Stdio};
 use std::sync::OnceLock;
 use std::{env, fs, path::PathBuf, time::Duration};
@@ -307,7 +308,11 @@ impl Specs {
         } else {
             String::new()
         };
-        let done = |cur: &str, items: Vec<Item>| (cur.chars().count(), rank(items, cur, fuzzy));
+        let (used, program) = (Usage::load(), command_of(line));
+        let done = |cur: &str, mut items: Vec<Item>| {
+            used.sort(&program, &mut items);
+            (cur.chars().count(), rank(items, cur, fuzzy))
+        };
         words = strip_prefixes(words);
         if cur.starts_with('$') {
             return done(
@@ -946,5 +951,42 @@ mod tests {
         assert_eq!(quote("a b;c"), r"a\ b\;c");
         assert_eq!(unquote(r"a\ b"), "a b");
         assert_eq!(tokenize("cat a\\ b | gr").0, ["cat", r"a\ b", "|", "gr"]);
+    }
+}
+
+#[cfg(test)]
+mod spec_files {
+    use super::*;
+
+    #[test]
+    fn bundled_specs_are_well_formed() {
+        let mut gens = std::collections::HashMap::new();
+        for file in fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/specs")).unwrap() {
+            let path = file.unwrap().path();
+            let mut entry_depth = 0;
+            for (n, line) in fs::read_to_string(&path).unwrap().lines().enumerate() {
+                let t = line.trim_start();
+                let depth = line.len() - t.len();
+                if let Some((name, cmd)) = line.strip_prefix('@').and_then(|r| r.split_once('=')) {
+                    let (name, cmd) = (name.trim().to_string(), cmd.trim().to_string());
+                    if let Some(old) = gens.insert(name.clone(), cmd.clone()) {
+                        assert_eq!(old, cmd, "{path:?}: @{name} means two different things");
+                    }
+                } else if t.starts_with("> ") || t.starts_with("= ") {
+                    assert!(depth > entry_depth, "{path:?}:{}: indent under its entry", n + 1);
+                } else if !t.is_empty() && !t.starts_with(['-', '#', '!']) {
+                    entry_depth = depth;
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn subcommands_are_not_buried() {
+        let specs = Specs::load();
+        for (line, want) in [("terraform ", "apply"), ("terraform state ", "mv"), ("terraform workspace ", "select"), ("helm ", "history"), ("helm ", "push")] {
+            let found = specs.suggest(line, false).1;
+            assert!(found.iter().any(|i| i.value == want), "{line}{want}");
+        }
     }
 }
