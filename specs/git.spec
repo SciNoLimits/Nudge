@@ -302,3 +302,19 @@ git : Version control
   -l : Show filenames only
   -w : Match whole words
   -e @none : Search pattern
+
+ apply : Apply a patch to files and/or the index
+  --stat : Show diffstat instead of applying
+  --numstat : Show numeric diffstat
+  --summary : Show condensed summary
+  --check : Check if patch applies cleanly
+  --index : Apply patch to both index and working tree
+  --cached : Apply patch to index only
+  --3way : Attempt three-way merge
+  --reverse : Apply patch in reverse
+  --reject : Leave rejected hunks in reject files
+  --whitespace @none : Whitespace handling
+  --directory @dirs : Apply patch relative to directory
+  --exclude @none : Skip files matching pattern
+  --include @none : Include files matching pattern
+  --unsafe-paths : Allow paths outside working directory
