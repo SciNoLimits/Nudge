@@ -4,7 +4,7 @@
 
 # Nudge
 
-**VS Code-style popup autocomplete and inline documentation for bash and zsh on Linux.**
+**Fast, lightweight terminal autocomplete and inline documentation for bash and zsh on Linux.**
 
 Fast, local, and built in Rust with minimal dependencies (`libc` and `vt100`).
 
@@ -18,18 +18,18 @@ Fast, local, and built in Rust with minimal dependencies (`libc` and `vt100`).
 
 Nudge wraps your existing **bash 4.4+** or **zsh** session inside a lightweight pseudo-terminal, tracks your active prompt in real time, and renders a rounded autocomplete menu right at your cursor—complete with a side documentation card pulled from built-in specs and `man` pages.
 
-- **Keep your shell setup** — works alongside your existing prompt, aliases, keybindings, and plugins.
-- **Smart positioning** — opens below the cursor, or flips above near the bottom edge of the screen.
-- **Two-stage `Ctrl+Space`** — force-open completions anywhere on the first press, and toggle rich multi-line `man` documentation on the second.
-- **Fuzzy matching** — ranks partial fragments with inline character highlights.
-- **100% local & offline** — zero telemetry, no background daemons, and timeout-guarded shell generators with TTL caching.
-- **Bundled Nerd Font symbols** — installs `SymbolsNerdFontMono-Regular.ttf` automatically for crisp icons and rounded pill selection bars.
+- **Keep your shell setup**: works alongside your existing prompt, aliases, keybindings, and plugins.
+- **Smart positioning**: opens below the cursor, or flips above near the bottom edge of the screen.
+- **Two-stage `Ctrl+Space`**: force-open completions anywhere on the first press, and toggle rich multi-line `man` documentation on the second.
+- **Fuzzy matching**: ranks partial fragments with inline character highlights.
+- **100% local & offline**: zero telemetry, no background daemons, and timeout-guarded shell generators with TTL caching.
+- **Bundled Nerd Font symbols**: installs `SymbolsNerdFontMono-Regular.ttf` automatically for crisp icons and rounded pill selection bars.
 
 ---
 
 ## Install
 
-### Ubuntu / Debian (APT Repository — Recommended)
+### Ubuntu / Debian (APT Repository Recommended)
 
 ```sh
 curl -fsSL https://scinolimits.github.io/Nudge/public.key | sudo gpg --dearmor --yes -o /usr/share/keyrings/nudge.gpg
@@ -45,7 +45,8 @@ Open a new terminal window to start using Nudge. Future updates work with `sudo 
 Download the latest `.deb` package from [GitHub Releases](https://github.com/SciNoLimits/Nudge/releases) and install it directly:
 
 ```sh
-sudo apt install ./nudge_*_amd64.deb && nudge setup
+sudo apt install ./nudge_*_$(dpkg --print-architecture).deb
+nudge setup
 ```
 
 ### Build from Source
@@ -58,7 +59,38 @@ cd Nudge
 sh install.sh
 ```
 
-`install.sh` builds a release binary to `~/.local/bin/nudge`, installs the bundled Nerd Font symbols if needed, and configures your shell via `nudge setup`.
+`install.sh` builds a release binary in `~/.local/bin/nudge`, installs the required bundled `Symbols Nerd Font Mono` font, refreshes the Fontconfig cache when available, and configures your shell via `nudge setup`.
+
+The bundled font is installed per-user under `${XDG_DATA_HOME:-~/.local/share}/fonts/`.
+
+### Generic Linux Binary
+
+Prebuilt binaries are available for:
+
+- Linux AMD64 (`x86_64`)
+- Linux ARM64 (`aarch64`)
+
+Download the appropriate `.tar.gz` archive from [GitHub Releases](https://github.com/SciNoLimits/Nudge/releases).
+
+Extract and install:
+
+```sh
+tar -xzf nudge-linux-x86_64.tar.gz
+
+sudo install -Dm755 nudge /usr/local/bin/nudge
+
+FONT_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/fonts"
+install -Dm644 fonts/SymbolsNerdFontMono-Regular.ttf \
+    "$FONT_DIR/SymbolsNerdFontMono-Regular.ttf"
+
+command -v fc-cache >/dev/null 2>&1 && fc-cache -f "$FONT_DIR" || true
+
+nudge setup
+```
+
+For ARM64, download `nudge-linux-aarch64.tar.gz` instead.
+
+The bundled font is installed per-user. Configure your terminal to use `Symbols Nerd Font Mono` for the intended icon rendering.
 
 ### Uninstall
 
@@ -76,11 +108,11 @@ Your personal configuration in `~/.config/nudge` is kept intact.
 
 ## Keyboard Shortcuts
 
-- <kbd>Ctrl</kbd> + <kbd>Space</kbd> — Open completions manually, or hide or show the side documentation card when already open
-- <kbd>Tab</kbd> or <kbd>Enter</kbd> — Accept and insert the highlighted suggestion
-- <kbd>↑</kbd> / <kbd>↓</kbd> — Navigate through suggestions
-- <kbd>Esc</kbd> — Close the popup
-- <kbd>Esc</kbd> then <kbd>Enter</kbd> — Run the current command line directly without accepting a suggestion
+- <kbd>Ctrl</kbd> + <kbd>Space</kbd>: Open completions manually, or hide or show the side documentation card when already open
+- <kbd>Tab</kbd> or <kbd>Enter</kbd>: Accept and insert the highlighted suggestion
+- <kbd>↑</kbd> / <kbd>↓</kbd>: Navigate through suggestions
+- <kbd>Esc</kbd>: Close the popup
+- <kbd>Esc</kbd> then <kbd>Enter</kbd>: Run the current command line directly without accepting a suggestion
 
 When your typed command is already complete, pressing <kbd>Enter</kbd> executes it immediately.
 
@@ -104,25 +136,35 @@ nudge version                                # print version
 
 ### Settings (`~/.config/nudge/config`)
 
-- **`theme`** (`dark`, `light`, `monokai`, `transparent` — default: `dark`): Truecolor palette for the popup and documentation card.
-- **`icons`** (`nerd`, `badge`, `ascii`, `none` — default: `nerd`): Glyph style rendered beside each item.
-- **`rows`** (`3`–`20` — default: `8`): Maximum visible rows in the popup.
-- **`width`** (`30`–`120` — default: `72`): Maximum popup width in columns.
-- **`desc`** (`on`, `off` — default: `on`): Enable descriptions and the side documentation card.
-- **`fuzzy`** (`on`, `off` — default: `on`): Enable fuzzy matching and inline character highlights.
+- **`theme`** (`dark`, `light`, `monokai`, `transparent` default: `dark`): Truecolor palette for the popup and documentation card.
+- **`icons`** (`nerd`, `badge`, `ascii`, `none` default: `nerd`): Glyph style rendered beside each item.
+- **`rows`** (`3`–`20` default: `8`): Maximum visible rows in the popup.
+- **`width`** (`30`–`120` default: `72`): Maximum popup width in columns.
+- **`desc`** (`on`, `off` default: `on`): Enable descriptions and the side documentation card.
+- **`fuzzy`** (`on`, `off` default: `on`): Enable fuzzy matching and inline character highlights.
 
 ---
 
-## Built-in Specs (76 Commands)
+## Built-in Specs (160+ Commands)
 
-Modular `.spec` files in `specs/` are compiled directly into the binary via [`build.rs`](build.rs) for instant startup. Any command without a dedicated spec falls back automatically to file paths, environment variables, and system `man` pages.
+Nudge includes modular `.spec` files compiled directly into the binary via
+[`build.rs`](build.rs), providing instant startup without loading external
+completion files.
 
-- **Version Control & GitHub** (`git.spec`, `github.spec`): `git`, `gh`
-- **Containers, Cloud & System** (`docker.spec`, `system.spec`): `docker`, `kubectl`, `systemctl`, `journalctl`, `apt`, `tmux`, `ssh`, `ip`, `ss`
-- **Languages & Build Tools** (`rust.spec`, `python.spec`, `dev.spec`): `cargo`, `rustup`, `uv`, `pytest`, `ruff`, `pip`, `npm`, `conda`, `make`, `cmake`, `gcc`, `python`
-- **Robotics** (`ros2.spec`): `ros2`, `colcon`
-- **Core Utilities & CLI** (`coreutils.spec`, `nudge.spec`): `ls`, `cp`, `mv`, `rm`, `grep`, `find`, `sed`, `awk`, `tar`, `chmod`, `ps`, `kill`, `nudge`, and more
+| Category | Specifications |
+|---|---|
+| Version Control | `git`, `github` |
+| Containers & Orchestration | `docker`, `helm`, `kubectl` |
+| Cloud & Infrastructure | `aws`, `terraform` |
+| Networking & DNS | `network`, `dns` |
+| Databases | `database-postgres`, `database-mysql`, `database-mongodb`, `database-redis`, `database-sqlite` |
+| Languages & Build Tools | `rust`, `python`, `node`, `pnpm`, `build` |
+| Robotics & Embedded | `ros2`, `robotics-gazebo`, `robotics-embedded`, `robotics-autopilot`, `robotics-can` |
+| Editors | `editors` |
+| System & Utilities | `system`, `coreutils`, `nudge` |
 
+Any command without a dedicated specification falls back automatically to file paths, environment variables, and system `man` pages.
+ 
 ---
 
 ## Custom Completions
@@ -173,13 +215,41 @@ docs/         GitHub Pages website and signed APT repository
 
 ## Releasing
 
-To build a `.deb` package locally:
+### Local Build
+
+Build and test locally:
 
 ```sh
-cargo test && sh scripts/build-deb.sh
+cargo test
+cargo build --release
+sh scripts/build-deb.sh
 ```
 
-Pushing a version tag (`v*`) triggers [`.github/workflows/release.yml`](.github/workflows/release.yml) to run tests, attach the `.deb` to GitHub Releases, and publish the signed APT repository metadata into `docs/`.
+### Automated Release
+
+Pushing a version tag (`v*`) triggers [`.github/workflows/release.yml`](.github/workflows/release.yml).
+
+The workflow:
+
+1. Tests the project on AMD64 and ARM64.
+2. Builds architecture-specific Debian packages.
+3. Creates generic Linux binary archives with the bundled Nerd Font.
+4. Generates SHA256 checksums.
+5. Publishes all release assets to GitHub Releases.
+6. Builds and signs the APT repository metadata.
+7. Publishes the updated APT repository to GitHub Pages.
+
+### Release Assets
+
+Each release provides:
+
+| Asset | Architecture |
+|---|---|
+| `.deb` | AMD64 |
+| `.deb` | ARM64 |
+| `.tar.gz` | x86_64 |
+| `.tar.gz` | aarch64 |
+| `SHA256SUMS` | Checksums |
 
 ---
 
