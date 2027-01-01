@@ -3,32 +3,48 @@
 @toggle = printf 'on\noff\n'
 
 nudge : Autocomplete settings
- > Configure theme, icon style, popup dimensions, fuzzy matching, and diagnostics.
- = nudge theme|config|doctor
+ > Configure themes, icon styles, popup dimensions, fuzzy matching, and diagnostics.
+ = nudge <command> [options]
+
  theme @theme : Change colours
-  > Switch Nudge's truecolor popup palette between dark, light, monokai, and transparent.
-  = nudge theme dark|light|monokai|transparent
+  > Switch Nudge's truecolor popup palette.
+  = nudge theme <theme>
+  dark : Dark theme
+  light : Light theme
+  monokai : Monokai theme
+  transparent : Transparent theme
+
  config : Show or set options
-  > Tune theme, icons (nerd, badge, ascii, none), rows (3–20), width (30–120), desc, and fuzzy.
+  > Configure Nudge appearance and completion behaviour.
   = nudge config <option> <value>
   theme @theme : Colour theme
   icons @icons : Icon style (nerd, badge, ascii, none)
-  rows,width : Popup size
-  desc,fuzzy @toggle : Toggle feature
- doctor : Check the setup
-  > Reports installed specs, config location, and system dependencies (man, timeout).
+  rows : Popup height (3–20)
+  width : Popup width (30–120)
+  desc @toggle : Show descriptions
+  fuzzy @toggle : Enable fuzzy matching
+
+ doctor : Check installation
+  > Report installed specs, configuration location, and system dependencies.
   = nudge doctor
- setup : Enable or remove in your shell
-  > Writes or removes the single shell integration line in ~/.bashrc and ~/.zshrc.
+
+ setup : Configure shell integration
+  > Install or remove the integration line in shell configuration files.
   = nudge setup [--remove]
- on : Toggle in this shell
-  > Re-enable the popup overlay in the current interactive terminal session.
+  --remove : Remove shell integration
+
+ on : Enable Nudge
+  > Re-enable the popup overlay in the current interactive shell.
   = nudge on
- off : Toggle in this shell
-  > Pause Nudge temporarily in this shell without restarting your terminal.
+
+ off : Disable Nudge
+  > Temporarily pause Nudge in the current interactive shell.
   = nudge off
- cache : Cache
-  > Clear cached generator outputs stored locally under your cache directory.
-  = nudge cache clear
-  clear : Forget cached values
- help,version : Info
+
+ cache : Manage completion cache
+  > Manage locally cached dynamic generator outputs.
+  = nudge cache <command>
+  clear : Clear cached generator outputs
+
+ help : Show help
+ version : Show version
