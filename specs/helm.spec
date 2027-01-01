@@ -37,8 +37,8 @@ helm : Kubernetes package manager
   build @dirs : Rebuild dependencies from Chart.lock
   update @dirs : Download and update dependencies
   list @dirs : List dependencies
-  --skip-refresh : Skip repository index refresh
-  --verify : Verify package signatures
+   --skip-refresh : Skip repository index refresh
+   --verify : Verify package signatures
  repo : Manage chart repositories
   > Add, list, update, and remove chart repository definitions.
   = helm repo <command>
@@ -132,7 +132,7 @@ helm : Kubernetes package manager
   = helm status <release> [options]
   --show-desc : Show release description
   --show-resources : Show resources
-  history @helm_releases : Show release history
+ history @helm_releases : Show release history
   > Display revisions for a release and their deployment status.
   = helm history <release>
   --max @none : Maximum revisions
@@ -162,7 +162,7 @@ helm : Kubernetes package manager
   values @helm_charts : Show default values
   readme @helm_charts : Show chart readme
   crds @helm_charts : Show custom resource definitions
-  -o,--output @none : Output format
+   -o,--output @none : Output format
  template : Render chart templates locally
   > Render Kubernetes manifests without installing a release into the cluster.
   = helm template <release> <chart> [options]
@@ -192,23 +192,23 @@ helm : Kubernetes package manager
   --sign : Sign chart package
   --key @none : Signing key
   --keyring @files : Keyring file
-  verify : Verify chart package signature
+ verify : Verify chart package signature
   > Verify a packaged chart against a provenance file and keyring.
   = helm verify <chart-archive>
   --keyring @files : Keyring file
-  pull : Download chart archive
+ pull : Download chart archive
   > Download a chart archive from a repository or registry.
   = helm pull <chart>
   --untar : Extract archive
   --untardir @dirs : Extraction directory
   --version @none : Chart version
   --destination @dirs : Download directory
-  push : Push chart to OCI registry
+ push : Push chart to OCI registry
   > Upload a packaged chart to an OCI-compatible registry.
   = helm push <chart-archive> <oci://registry>
   --plain-http : Use plain HTTP
   --insecure-skip-tls-verify : Skip TLS verification
-  registry : Authenticate with OCI registries
+ registry : Authenticate with OCI registries
   > Log in, log out, and inspect OCI registry authentication.
   = helm registry <command>
   login : Log in
@@ -216,9 +216,8 @@ helm : Kubernetes package manager
    --password-stdin : Read password from standard input
    --password @none : Registry password
    --insecure : Allow insecure registry
-  logout : Log out
   logout : Remove registry credentials
-  plugin : Manage Helm plugins
+ plugin : Manage Helm plugins
   > Install, list, update, and remove local Helm plugins.
   = helm plugin <command>
   install : Install plugin
@@ -226,10 +225,9 @@ helm : Kubernetes package manager
   list : List plugins
   update : Update plugin
   uninstall : Remove plugin
-  test @helm_releases : Run release tests
+ test @helm_releases : Run release tests
    > Execute chart-defined test hooks for a deployed release.
    = helm test <release>
    --logs : Show pod logs
    --filter @none : Select tests
-  upgrade : Upgrade release
-  -h,--help : Show help
+   

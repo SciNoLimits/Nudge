@@ -42,7 +42,7 @@ terraform : Infrastructure as code
   -refresh-only : Plan state refresh only
   -lock=false : Do not hold a state lock
   -parallelism @none : Limit concurrent operations
-  apply : Apply infrastructure changes
+ apply : Apply infrastructure changes
   > Execute a saved plan or create and apply a new plan after interactive approval.
   = terraform apply [plan-file]
   -auto-approve : Skip interactive approval
@@ -53,7 +53,7 @@ terraform : Infrastructure as code
   -refresh-only : Refresh state without changing infrastructure
   -lock=false : Disable state locking
   -parallelism @none : Limit concurrent operations
-  destroy : Destroy managed infrastructure
+ destroy : Destroy managed infrastructure
   > Destroy resources managed by the current configuration. Review the plan carefully before approval.
   = terraform destroy [options]
   -auto-approve : Skip interactive approval
@@ -62,27 +62,27 @@ terraform : Infrastructure as code
   -target @tf_state : Limit destruction to a resource address
   -lock=false : Disable state locking
   -parallelism @none : Limit concurrent operations
-  show : Show state or saved plan
+ show : Show state or saved plan
   > Inspect a current state snapshot or a saved plan in human-readable or JSON form.
   = terraform show [plan-file]
   -json : Output JSON representation
   -no-color : Disable terminal colors
-  output : Show output values
+ output : Show output values
   > Display root-module outputs from state, optionally selecting one output.
   = terraform output [name]
   -json : Output JSON
   -raw : Output raw string value
   -state @files : Read a specific state file
-  providers : Show provider requirements
+ providers : Show provider requirements
   > Show providers required by configuration and providers recorded in state.
   = terraform providers [options]
   lock : Update provider dependency selections
-  > Update provider dependency lock information for selected platforms.
-  = terraform providers lock [options]
-  -platform @none : Target operating system and architecture
-  -fs-mirror @dirs : Use filesystem mirror
-  -net-mirror @none : Use network mirror
-  state : Inspect and modify Terraform state
+   > Update provider dependency lock information for selected platforms.
+   = terraform providers lock [options]
+   -platform @none : Target operating system and architecture
+   -fs-mirror @dirs : Use filesystem mirror
+   -net-mirror @none : Use network mirror
+ state : Inspect and modify Terraform state
   > List, show, move, remove, and replace resource addresses recorded in state.
   = terraform state <subcommand> [options]
   list @tf_state : List resources in state
@@ -110,7 +110,7 @@ terraform : Infrastructure as code
   pull : Download remote state
   push : Upload local state
    -force : Override lineage and serial checks
-  -lock=false : Disable state locking
+   -lock=false : Disable state locking
  workspace : Manage workspaces
   > Select isolated state instances within the same configuration and backend.
   = terraform workspace <subcommand>
@@ -123,35 +123,35 @@ terraform : Infrastructure as code
   select @tf_workspace : Switch workspace
   delete @tf_workspace : Delete workspace
    -force : Delete even if resources are tracked
-  -orphan : Create workspace without copying current state
+   -orphan : Create workspace without copying current state
  graph : Render dependency graph
   > Output the dependency graph in DOT format for visualization tools.
   = terraform graph [options]
   -type @none : Select graph type
   -draw-cycles : Highlight dependency cycles
-  get : Download modules
+ get : Download modules
   > Download and update modules referenced by the configuration.
   = terraform get [options]
   -update : Check for module updates
-  console : Interactive expression console
+ console : Interactive expression console
   > Evaluate Terraform expressions using the current configuration and state.
   = terraform console [options]
   -var @none : Set an input variable
   -var-file @tf_vars : Load variable values from a file
-  taint @tf_state : Mark resource for replacement
+ taint @tf_state : Mark resource for replacement
   > Mark a resource instance as tainted so the next apply replaces it; prefer -replace with plan/apply in modern workflows.
   = terraform taint <address>
-  untaint @tf_state : Remove taint from resource
-  import @tf_state : Import existing infrastructure
+ untaint @tf_state : Remove taint from resource
+ import @tf_state : Import existing infrastructure
   > Associate an existing remote object with a Terraform resource address.
   = terraform import [options] <address> <id>
   -var @none : Set an input variable
   -var-file @tf_vars : Load variable values from a file
-  login : Authenticate to Terraform registry
-  logout : Remove registry credentials
-  force-unlock : Unlock state
+ login : Authenticate to Terraform registry
+ logout : Remove registry credentials
+ force-unlock : Unlock state
    -force : Skip confirmation
-  test : Run configuration tests
+ test : Run configuration tests
    -filter @files : Select test file
    -verbose : Show detailed test output
   -no-color : Disable colors

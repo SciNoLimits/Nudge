@@ -8,7 +8,7 @@
 @srvtype = ros2 service type {} 2>/dev/null
 @param = ros2 param list {} 2>/dev/null | sed 's/^ *//'
 @action = ros2 action list 2>/dev/null
-@iface = ros2 interface list 2>/dev/null | grep / | sed 's/^ *//'
+@ros_iface = ros2 interface list 2>/dev/null | grep / | sed 's/^ *//'
 @bag = find . -maxdepth 2 -type f -name metadata.yaml -printf '%h\n' 2>/dev/null
 @cpkg = colcon list -n 2>/dev/null
 
@@ -131,7 +131,7 @@ ros2 : Robot Operating System 2
   list : List actions
    -t,--show-types : Display action types
   info @action : Inspect action server
-  send_goal @action @iface : Send action goal
+  send_goal @action @ros_iface : Send action goal
    > Send a goal request and optionally wait for the result.
    = ros2 action send_goal <action> <type> <values>
    --feedback : Display feedback
@@ -143,9 +143,9 @@ ros2 : Robot Operating System 2
   list : List interfaces
   packages : List interface packages
   package @pkg : List package interfaces
-  show @iface : Display interface definition
+  show @ros_iface : Display interface definition
    = ros2 interface show <interface>
-  proto @iface : Show interface prototype
+  proto @ros_iface : Show interface prototype
 
  pkg : Package management
   > Inspect installed ROS 2 packages, executable lists, prefixes, and package metadata.

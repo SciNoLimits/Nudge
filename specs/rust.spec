@@ -213,8 +213,8 @@ cargo : Rust package manager
   = cargo rustdoc [options]
 
  rustup : Rust toolchain installer
- > Install, update, and manage Rust toolchains and components.
- = rustup <command> [options]
+  > Install, update, and manage Rust toolchains and components.
+  = rustup <command> [options]
 
  update : Update Rust toolchains
   > Update installed toolchains and rustup.
