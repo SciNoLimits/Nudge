@@ -10,7 +10,7 @@ use engine::Specs;
 use std::process::exit;
 
 const HELP: &str = "nudge - terminal autocomplete
-  nudge theme [dark|light|monokai|transparent]  colours
+  nudge theme [name]                       dark, light, monokai, transparent
   nudge icons [nerd|badge|ascii|none]      icon style
   nudge config [option [value]]            options: theme icons rows width desc fuzzy
   nudge on | off                           toggle in this shell
@@ -164,5 +164,17 @@ fn main() {
         ["version" | "--version" | "-V"] => display_logo(),
         [] | ["help" | "--help" | "-h"] => println!("{HELP}"),
         _ => { eprintln!("{HELP}"); exit(2) }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn spec_lists_every_command_in_help() {
+        let listed = crate::engine::Specs::load().suggest("nudge ", false).1;
+        for line in super::HELP.lines().filter_map(|l| l.strip_prefix("  nudge ")) {
+            let name = line.split(' ').next().unwrap_or("");
+            assert!(listed.iter().any(|i| i.value == name), "nudge.spec is missing `{name}`");
+        }
     }
 }

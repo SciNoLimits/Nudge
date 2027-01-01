@@ -14,6 +14,14 @@ nudge : Autocomplete settings
   monokai : Monokai theme
   transparent : Transparent theme
 
+ icons @icons : Change icon style
+  > Choose how suggestion icons are drawn.
+  = nudge icons <style>
+  nerd : Nerd Font glyphs
+  badge : Unicode symbols
+  ascii : Plain text
+  none : Hide icons
+
  config : Show or set options
   > Configure Nudge appearance and completion behaviour.
   = nudge config <option> <value>
@@ -41,10 +49,29 @@ nudge : Autocomplete settings
   > Temporarily pause Nudge in the current interactive shell.
   = nudge off
 
+ learn @commands : Build a spec from --help
+  > Run a program's --help and save its commands and flags as a spec. Only use it on programs you trust.
+  = nudge learn [--deep] <command>...
+  --deep : Also read each subcommand's flags
+
+ forget : Reset usage ranking
+  > Delete the record of accepted suggestions, so lists return to spec order.
+  = nudge forget
+
  cache : Manage completion cache
   > Manage locally cached dynamic generator outputs.
   = nudge cache <command>
   clear : Clear cached generator outputs
+
+ init : Print shell integration
+  > Print the script that hooks Nudge into a shell. `nudge setup` adds it for you.
+  = nudge init <shell>
+  bash : Bash integration
+  zsh : Zsh integration
+
+ complete @none : List suggestions as text
+  > Print the suggestions for a command line, which helps when testing a spec.
+  = nudge complete "<line>"
 
  help : Show help
  version : Show version
