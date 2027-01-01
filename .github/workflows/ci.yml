@@ -5,5 +5,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: cargo test && cargo build --release
-      - run: bash -n shell/nudge.bash
+
+      - name: Install Zsh
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zsh
+
+      - name: Test Rust
+        run: cargo test && cargo build --release
+
+      - name: Check Bash integration
+        run: bash -n shell/nudge.bash
+
+      - name: Check Zsh integration
+        run: zsh -n shell/nudge.zsh
