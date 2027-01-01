@@ -19,6 +19,41 @@ const HELP: &str = "nudge - terminal autocomplete
   nudge complete \"<line>\"                  list suggestions as text
   nudge version";
 
+  fn display_logo() {
+      let ver = env!("CARGO_PKG_VERSION");
+      let use_nerd = Config::load().icons == "nerd";
+  
+      let card = "\x1b[48;2;30;31;36m";
+      let cap = "\x1b[38;2;30;31;36m";
+      let white = "\x1b[38;2;245;245;247m";
+      let blue = "\x1b[38;2;56;178;255m";
+      let title = "\x1b[1;38;2;245;245;247m";
+      let ver_c = "\x1b[1;38;2;56;178;255m";
+      let dim = "\x1b[38;2;142;142;147m";
+      let rst = "\x1b[0m";
+  
+      let pill = if use_nerd {
+          format!("{blue}██████{rst}")
+      } else {
+          format!("{blue}▄▄▄▄▄▄▄▄{rst}")
+      };
+  
+      let url = concat!("https://", "scinolimits.github.io/Nudge");
+  
+      println!();
+      println!("  {cap}▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄{rst}");
+      println!("  {card}                      {rst}");
+      println!("  {card}     {white}▀█▄{rst}{card}              {rst}");
+      println!("  {card}       {white}▀█▄{rst}{card}            {rst}   {title}Nudge{rst} {ver_c}v{ver}{rst}");
+      println!("  {card}         {white}▀█{rst}{card} {pill}{card}  {rst}   {dim}Popup autocomplete for bash & zsh{rst}");
+      println!("  {card}       {white}▄█▀{rst}{card}            {rst}   {dim}{url}{rst}");
+      println!("  {card}     {white}▄█▀{rst}{card}              {rst}");
+      println!("  {card}                      {rst}");
+      println!("  {cap}▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀{rst}");
+      println!();
+  }
+
+
 fn setup(remove: bool) {
     let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_else(|_| "nudge".into());
     for shell in ["bash", "zsh"] {
@@ -81,7 +116,7 @@ fn main() {
                     .map_or(false, |p| std::env::split_paths(&p).any(|d| d.join(tool).is_file()))
             };
 
-            println!("Nudge v{}", env!("CARGO_PKG_VERSION"));
+            display_logo();
             println!("Config : {}", engine::config_dir().display());
             println!("Specs  : {} loaded", specs.count());
 
@@ -112,7 +147,7 @@ fn main() {
                 println!("  {}", missing.join(", "));
             }
         }
-        ["version" | "--version" | "-V"] => println!("nudge {}", env!("CARGO_PKG_VERSION")),
+        ["version" | "--version" | "-V"] => display_logo(),
         [] | ["help" | "--help" | "-h"] => println!("{HELP}"),
         _ => { eprintln!("{HELP}"); exit(2) }
     }
