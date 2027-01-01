@@ -128,6 +128,8 @@ nudge config rows 10                         # update a setting
 nudge on / nudge off                         # toggle Nudge in the active shell
 nudge setup [--remove]                       # install or remove shell hooks
 nudge doctor                                 # inspect dependencies, shell hooks, and specs
+nudge learn [--deep] <command>   # build a spec from its --help
+nudge forget                     # reset usage ranking
 nudge cache clear                            # clear cached generator and man-page data
 nudge init bash|zsh                          # output shell integration script
 nudge complete "<line>"                      # print completions as plain text
