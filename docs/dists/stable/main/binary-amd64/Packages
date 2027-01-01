@@ -1,14 +1,14 @@
 Package: nudge
-Version: 1.0.1
+Version: 1.0.2
 Architecture: amd64
 Maintainer: SciNoLimits <https://github.com/SciNoLimits>
 Depends: libc6 (>= 2.34), coreutils
 Recommends: man-db, fontconfig
-Filename: pool/main/n/nudge/nudge_1.0.1_amd64.deb
-Size: 1803688
-MD5sum: b8a1fa79a16992e091ceb6742b8473b2
-SHA1: e944b3a1c3d5db8bac4e451d247d0f918c83f716
-SHA256: 01ec8d6dfd0cddead2516514141f82cb3cfe0c866d297d52e05a66c82cfa8fbe
+Filename: pool/main/n/nudge/nudge_1.0.2_amd64.deb
+Size: 1855764
+MD5sum: bd36c2415c3567abf6149b400930634a
+SHA1: 4547a39ba2553e4281d9f724ad6bcd1302b06ef6
+SHA256: 497fd77175e6ad86abd2d243f88f0a6bd5f7495e31029cf7a089c002f835d94d
 Section: shells
 Priority: optional
 Description: Popup autocomplete for bash and zsh
