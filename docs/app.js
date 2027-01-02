@@ -486,7 +486,7 @@
         kind: "sub",
         desc: "Enable or remove",
         detail:
-          "Writes or removes the single shell integration line in ~/.bashrc and ~/.zshrc.",
+          "Installs or removes shell integration for available Bash, Zsh, and Fish startup files.",
         usage: "nudge setup [--remove]",
       },
       {
@@ -516,60 +516,41 @@
     ],
   };
 
-  // Exact 45 commands across specs/*.spec
+  // Commands represented by the 33 bundled specs/*.spec files
   const SPECS_CATALOG = [
-    // Git & Dev (6)
-    { name: "git", cat: "dev", desc: "Version control" },
-    { name: "gh", cat: "dev", desc: "GitHub CLI" },
-    { name: "npm", cat: "dev", desc: "Node packages" },
-    { name: "conda", cat: "dev", desc: "Environments" },
-    { name: "cmake", cat: "dev", desc: "Configure builds" },
-    { name: "code", cat: "dev", desc: "Editor" },
-    // Containers & Cloud (2)
+    { name: "aws", cat: "cloud", desc: "AWS CLI" },
+    { name: "build", cat: "dev", desc: "Build tools" },
+    { name: "bun", cat: "lang", desc: "Bun runtime" },
+    { name: "coreutils", cat: "core", desc: "Core utilities" },
+    { name: "mongodb", cat: "system", desc: "MongoDB" },
+    { name: "mysql", cat: "system", desc: "MySQL" },
+    { name: "postgresql", cat: "system", desc: "PostgreSQL" },
+    { name: "redis", cat: "system", desc: "Redis" },
+    { name: "sqlite", cat: "system", desc: "SQLite" },
+    { name: "dns", cat: "system", desc: "DNS tools" },
     { name: "docker", cat: "cloud", desc: "Containers" },
-    { name: "kubectl", cat: "cloud", desc: "Kubernetes" },
-    // Rust & Python (5)
-    { name: "cargo", cat: "lang", desc: "Rust package manager" },
-    { name: "rustup", cat: "lang", desc: "Rust toolchain installer" },
-    { name: "uv", cat: "lang", desc: "Fast Python manager" },
-    { name: "pytest", cat: "lang", desc: "Python testing" },
-    { name: "ruff", cat: "lang", desc: "Python linter & formatter" },
-    // ROS 2 (2)
-    { name: "ros2", cat: "ros", desc: "ROS 2 robotics CLI" },
-    { name: "colcon", cat: "ros", desc: "ROS build tool" },
-    // System (7)
-    { name: "systemctl", cat: "system", desc: "Services" },
-    { name: "journalctl", cat: "system", desc: "Logs" },
-    { name: "tmux", cat: "system", desc: "Terminal multiplexer" },
-    { name: "ip", cat: "system", desc: "Networking" },
-    { name: "ss", cat: "system", desc: "Sockets" },
-    { name: "curl", cat: "system", desc: "Transfer URL" },
-    { name: "wget", cat: "system", desc: "Download" },
-    // Nudge self-spec counts under dev? Keep in system so total = 45
+    { name: "editors", cat: "system", desc: "Text editors" },
+    { name: "gcloud", cat: "cloud", desc: "Google Cloud" },
+    { name: "git", cat: "dev", desc: "Version control" },
+    { name: "github", cat: "dev", desc: "GitHub resources" },
+    { name: "go", cat: "lang", desc: "Go tools" },
+    { name: "helm", cat: "cloud", desc: "Helm" },
+    { name: "jq", cat: "lang", desc: "JSON processor" },
+    { name: "just", cat: "lang", desc: "Task runner" },
+    { name: "network", cat: "system", desc: "Networking" },
+    { name: "node", cat: "lang", desc: "Node.js" },
     { name: "nudge", cat: "dev", desc: "Autocomplete settings" },
-    // Coreutils (22)
-    { name: "ls", cat: "core", desc: "List files" },
-    { name: "cp", cat: "core", desc: "Copy" },
-    { name: "mv", cat: "core", desc: "Move" },
-    { name: "rm", cat: "core", desc: "Remove" },
-    { name: "ln", cat: "core", desc: "Link" },
-    { name: "cat", cat: "core", desc: "Print file" },
-    { name: "less", cat: "core", desc: "Page file" },
-    { name: "head", cat: "core", desc: "First lines" },
-    { name: "tail", cat: "core", desc: "Last lines" },
-    { name: "grep", cat: "core", desc: "Search text" },
-    { name: "find", cat: "core", desc: "Find files" },
-    { name: "sed", cat: "core", desc: "Edit stream" },
-    { name: "awk", cat: "core", desc: "Process text" },
-    { name: "sort", cat: "core", desc: "Sort lines" },
-    { name: "uniq", cat: "core", desc: "Deduplicate" },
-    { name: "wc", cat: "core", desc: "Count" },
-    { name: "tar", cat: "core", desc: "Archives" },
-    { name: "chmod", cat: "core", desc: "Permissions" },
-    { name: "df", cat: "core", desc: "Disk space" },
-    { name: "du", cat: "core", desc: "Disk usage" },
-    { name: "free", cat: "core", desc: "Memory" },
-    { name: "ps", cat: "core", desc: "Processes" },
+    { name: "pnpm", cat: "lang", desc: "pnpm packages" },
+    { name: "python", cat: "lang", desc: "Python tools" },
+    { name: "autopilot", cat: "ros", desc: "Autopilot tools" },
+    { name: "can", cat: "ros", desc: "CAN tools" },
+    { name: "embedded", cat: "ros", desc: "Embedded tools" },
+    { name: "gazebo", cat: "ros", desc: "Gazebo simulator" },
+    { name: "ros2", cat: "ros", desc: "ROS 2 robotics CLI" },
+    { name: "rust", cat: "lang", desc: "Rust tools" },
+    { name: "system", cat: "system", desc: "System utilities" },
+    { name: "terraform", cat: "cloud", desc: "Infrastructure" },
+    { name: "tools", cat: "dev", desc: "Developer tools" },
   ];
 
   // Escape HTML safely
@@ -1095,11 +1076,27 @@
 
       const release = await response.json();
 
-      // macOS: no macOS builds published yet
+      // macOS: select the matching generic archive
       if (/macOS/i.test(platform)) {
-        dlText.textContent = "macOS build unavailable";
-        relStatus.textContent =
-          "macOS support is not available yet. Browse release assets.";
+        if (!architecture || !["x86_64", "aarch64"].includes(architecture)) {
+          dlText.textContent = "Choose your download";
+          relStatus.textContent =
+            "Could not identify your CPU architecture. Browse all releases.";
+          return;
+        }
+
+        const archiveName = `nudge-darwin-${architecture}.tar.gz`;
+        const asset = release.assets?.find((item) => item.name === archiveName);
+
+        if (asset) {
+          dlBtn.href = asset.browser_download_url;
+          dlText.textContent = `Download macOS ${architecture}`;
+          relStatus.textContent = `Detected macOS · ${architecture} · ${release.tag_name}`;
+          return;
+        }
+
+        dlText.textContent = "Download unavailable";
+        relStatus.textContent = `No macOS ${architecture} archive found in the latest release.`;
         return;
       }
 

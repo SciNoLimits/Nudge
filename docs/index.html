@@ -3,10 +3,10 @@
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>Nudge — Popup autocomplete for bash and zsh</title>
+        <title>Nudge — Popup autocomplete for Bash, Zsh, and Fish</title>
         <meta
             name="description"
-            content="Nudge is a lightweight, context-aware popup autocomplete for bash and zsh on Linux. Written in Rust with fuzzy matching, man page docs, themes, and 45 built-in command specs."
+            content="Nudge is a lightweight, context-aware popup autocomplete for Bash, Zsh, and Fish on Linux and macOS. Written in Rust with fuzzy matching, man page docs, themes, and 33 built-in command specs."
         />
         <meta name="theme-color" content="#fbfbfd" />
 
@@ -15,14 +15,14 @@
         <meta property="og:title" content="Nudge — Autocomplete, nudged." />
         <meta
             property="og:description"
-            content="Popup autocomplete for bash and zsh on Linux. Fast, local, and written in Rust."
+            content="Popup autocomplete for Bash, Zsh, and Fish on Linux and macOS. Fast, local, and written in Rust."
         />
         <meta property="og:image" content="assets/og-image.png" />
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" content="Nudge — Autocomplete, nudged." />
         <meta
             name="twitter:description"
-            content="Popup autocomplete for bash and zsh on Linux. Written in Rust."
+            content="Popup autocomplete for Bash, Zsh, and Fish on Linux and macOS. Written in Rust."
         />
         <meta name="twitter:image" content="assets/og-image.png" />
 
@@ -116,9 +116,9 @@
                     <h1 class="hero-title reveal">Autocomplete, nudged.</h1>
 
                     <p class="hero-subtitle reveal">
-                        A crisp popup that thinks alongside your bash and zsh
-                        prompt. Built in Rust for speed, privacy, and everyday
-                        focus on Linux.
+                        A crisp popup that thinks alongside your Bash, Zsh, or
+                        Fish prompt. Built in Rust for speed, privacy, and
+                        everyday focus on Linux and macOS.
                     </p>
 
                     <div class="hero-actions reveal">
@@ -127,7 +127,7 @@
                             class="btn btn-primary"
                             id="hero-download-btn"
                         >
-                            Download for Linux
+                            Download Nudge
                         </a>
                         <a
                             href="https://github.com/SciNoLimits/Nudge"
@@ -155,7 +155,7 @@
                                 <span class="dot dot-max"></span>
                             </div>
                             <div class="terminal-title">
-                                zsh — ~/projects/nudge
+                                fish — ~/projects/nudge
                             </div>
                             <div class="terminal-badge" id="hero-status-label">
                                 Interactive
@@ -174,7 +174,7 @@
                                 </div>
                                 <div class="history-out">
                                     <span class="out-dim"
-                                        >Nudge v1.0.0 · 45 specs loaded · man ✓
+                                        >Nudge v1.0.3 · 33 specs loaded · man ✓
                                         · timeout ✓</span
                                     >
                                 </div>
@@ -303,7 +303,7 @@
                             Right at the cursor.<br />Never in the way.
                         </h2>
                         <p class="section-lead">
-                            Nudge runs your existing bash or zsh shell inside a
+                            Nudge runs your existing Bash, Zsh, or Fish shell inside a
                             lightweight pseudo-terminal, reads your command line
                             in real time, and draws suggestions precisely where
                             you are looking.
@@ -317,8 +317,8 @@
                             <h3>Your real shell</h3>
                             <p>
                                 Keep your aliases, prompts, keybindings, and
-                                plugins. Nudge wraps bash 4.4+ or zsh via a
-                                single shell init line.
+                                plugins. Nudge supports Bash 4.4+, Zsh, and Fish
+                                3.4+ through a single shell setup command.
                             </p>
                         </div>
                         <div class="arch-connector" aria-hidden="true">→</div>
@@ -549,10 +549,10 @@
                 <div class="container">
                     <div class="section-header reveal">
                         <h2 class="section-title">
-                            45 commands ready.<br />Yours in four lines.
+                            33 spec files ready.<br />Yours in four lines.
                         </h2>
                         <p class="section-lead">
-                            Ten modular spec files are compiled directly into
+                            Thirty-three modular spec files are compiled directly into
                             the binary at build time. For everything else, Nudge
                             falls back to system <code>man</code> pages or your
                             own readable spec file.
@@ -573,7 +573,7 @@
                             data-cat="all"
                             id="spec-tab-all"
                         >
-                            All (45)
+                            All (33)
                         </button>
                         <button
                             type="button"
@@ -695,7 +695,7 @@
                             </div>
                         </div>
                         <div class="stat-item">
-                            <div class="stat-num">45</div>
+                            <div class="stat-num">33</div>
                             <div class="stat-label">Built-in specs</div>
                             <div class="stat-sub">Compiled into one binary</div>
                         </div>
@@ -727,9 +727,9 @@
                             class="download-icon"
                         />
 
-                        <h2 class="download-title">Get Nudge for Linux.</h2>
+                        <h2 class="download-title">Get Nudge for your system.</h2>
                         <p class="download-meta" id="release-meta">
-                            bash 4.4+ &amp; zsh · Linux (x86_64) · Apache-2.0
+                            Bash 4.4+ · Zsh · Fish 3.4+ · Linux &amp; macOS · Apache-2.0
                             License
                         </p>
 
@@ -802,6 +802,26 @@
                                     id="install-tab-source"
                                 >
                                     From Source
+                                </button>
+                                <button
+                                    type="button"
+                                    class="seg-btn"
+                                    role="tab"
+                                    aria-selected="false"
+                                    data-install="cargo"
+                                    id="install-tab-cargo"
+                                >
+                                    Cargo
+                                </button>
+                                <button
+                                    type="button"
+                                    class="seg-btn"
+                                    role="tab"
+                                    aria-selected="false"
+                                    data-install="mac"
+                                    id="install-tab-mac"
+                                >
+                                    macOS
                                 </button>
                                 <button
                                     type="button"
@@ -882,6 +902,60 @@ nudge setup</code></pre>
                                     Nerd Font if needed, and runs
                                     <code>nudge setup</code>. Open a new
                                     terminal to start.
+                                </p>
+                            </div>
+
+                            <div
+                                class="install-panel"
+                                id="install-panel-cargo"
+                                role="tabpanel"
+                                aria-labelledby="install-tab-cargo"
+                                hidden
+                            >
+                                <div class="cmd-box">
+                                    <code id="cmd-cargo"
+                                        >cargo install nudge-autocomplete
+                                        &amp;&amp; nudge setup</code
+                                    >
+                                    <button
+                                        type="button"
+                                        class="copy-btn"
+                                        data-copy-target="cmd-cargo"
+                                        id="copy-cmd-cargo"
+                                    >
+                                        Copy
+                                    </button>
+                                </div>
+                                <p class="install-note">
+                                    The <code>nudge</code> binary is installed
+                                    by Cargo. Copy the bundled Nerd Font to your
+                                    system font directory when needed.
+                                </p>
+                            </div>
+
+                            <div
+                                class="install-panel"
+                                id="install-panel-mac"
+                                role="tabpanel"
+                                aria-labelledby="install-tab-mac"
+                                hidden
+                            >
+                                <div class="cmd-box cmd-box-multiline">
+                                    <pre><code id="cmd-mac">brew install scinolimits/tap/nudge
+nudge setup</code></pre>
+                                    <button
+                                        type="button"
+                                        class="copy-btn"
+                                        data-copy-target="cmd-mac"
+                                        id="copy-cmd-mac"
+                                    >
+                                        Copy
+                                    </button>
+                                </div>
+                                <p class="install-note">
+                                    macOS ARM64 and Intel releases are available
+                                    as <code>.pkg</code> and generic archives.
+                                    The macOS package includes the bundled Nerd Font.
                                 </p>
                             </div>
 
