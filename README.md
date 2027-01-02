@@ -22,6 +22,12 @@ rounded completion menu at the cursor. Suggestions are ranked from bundled specs
 usage history, shell paths, environment variables, dynamic generators, file paths,
 and system manual pages. It is written in Rust and keeps completion work local.
 
+
+
+https://github.com/user-attachments/assets/54689f83-c3f2-48b5-b16e-b806a3db9fc5
+
+
+
 ## Highlights
 
 - **Bash 4.4+, Zsh, and Fish 3.4+** shell integration
