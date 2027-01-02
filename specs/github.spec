@@ -249,14 +249,14 @@ gh : GitHub CLI
   --silent : Suppress response body
 
  search : Search GitHub
+  -L,--limit @none : Maximum results
+  --language @none : Filter language
+  --sort @none : Sort results
   repos : Search repositories
   code : Search code
   issues : Search issues and PRs
   commits : Search commits
   prs : Search pull requests
-  -L,--limit @none : Maximum results
-  --language @none : Filter language
-  --sort @none : Sort results
 
  extension : Manage CLI extensions
   list : List extensions

@@ -3,8 +3,7 @@
 make @make : GNU Make build system
  > Execute Makefile targets and manage project builds.
  = make [options] [target]
- -j : Run parallel jobs
- -j @none : Specify number of jobs
+ -j : Run jobs in parallel, such as -j8
  -n : Dry run
  -B : Force rebuild
  -C @dirs : Change directory

@@ -212,7 +212,7 @@ cargo : Rust package manager
   > Pass arguments directly to rustdoc.
   = cargo rustdoc [options]
 
- rustup : Rust toolchain installer
+rustup : Rust toolchain installer
   > Install, update, and manage Rust toolchains and components.
   = rustup <command> [options]
 

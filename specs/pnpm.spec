@@ -197,11 +197,11 @@ pnpm : Fast, disk-efficient JavaScript package manager
  config : Manage pnpm configuration
   > Read, modify, and remove pnpm configuration values.
   = pnpm config <command>
+  --global @none : Use global configuration
   get @none : Read configuration
   set @none : Set configuration
   delete @none : Delete configuration
   list : List configuration
-  --global @none : Use global configuration
 
  setup : Configure pnpm environment
   > Configure the system to use pnpm, including shell environment and global package directories.
@@ -215,10 +215,10 @@ pnpm : Fast, disk-efficient JavaScript package manager
  env : Manage Node.js environments
   > Manage Node.js versions and environment configuration supported by pnpm.
   = pnpm env <command>
+  --global @none : Manage global Node.js installation
   use @none : Install and use a Node.js version
   list : List available Node.js versions
   remove @none : Remove a Node.js version
-  --global @none : Manage global Node.js installation
 
  publish : Publish package to registry
   > Publish the current package to a configured npm-compatible registry.
@@ -253,12 +253,12 @@ pnpm : Fast, disk-efficient JavaScript package manager
  view : Inspect package registry metadata
   > Display package information such as versions, dependencies, and distribution tags.
   = pnpm view <package> [field]
+  --json @none : Output JSON
   versions : List published versions
   dist-tags : Show distribution tags
   dependencies : Show dependencies
   devDependencies : Show development dependencies
   peerDependencies : Show peer dependencies
-  --json @none : Output JSON
 
  info : Show package information
   > Display metadata about a package from the configured registry.

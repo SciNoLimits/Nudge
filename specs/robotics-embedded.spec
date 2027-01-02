@@ -16,11 +16,11 @@ platformio : Embedded development platform
   -e @none : Select environment
   -f @none : Select test filter
  device : Manage connected devices
-  list : List devices
-  monitor : Open serial monitor
   -p @serial : Select serial port
   -b @none : Baud rate
   -f @none : Monitor filter
+  list : List devices
+  monitor : Open serial monitor
  pkg : Manage packages
   install @none : Install package
   uninstall @none : Remove package

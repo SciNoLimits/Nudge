@@ -69,7 +69,7 @@ docker : Containers
  compose : Manage multi-container applications
   > Control multi-service stacks.
   = docker compose [-f file] <command>
-  up,down,ps,logs,build,pull,restart,exec,run,stop,start,config : Compose command
   -f,--file @files : Compose file
   -d,--detach : Run in background
+  up,down,ps,logs,build,pull,restart,exec,run,stop,start,config : Compose command
   

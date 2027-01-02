@@ -14,6 +14,7 @@ resolvectl : System DNS resolver
 dig : DNS lookup
  > Query DNS servers and inspect DNS records.
  = dig [@server] domain [type]
+ -x @none : Reverse IP lookup
  A : IPv4 address
  AAAA : IPv6 address
  MX : Mail exchange
@@ -22,7 +23,6 @@ dig : DNS lookup
  CNAME : Canonical name
  SOA : Start of authority
  PTR : Reverse lookup
- -x @none : Reverse IP lookup
  +short : Short output
  +trace : Trace DNS delegation
  +noall : Suppress default output

@@ -130,19 +130,20 @@ kubectl : Kubernetes command-line tool
   --replicas @none : Number of replicas
   -n,--namespace @none : Select namespace
  rollout : Manage deployments
+  -n,--namespace @none : Select namespace
   status @kres : Check rollout status
   history @kres : Show rollout history
   undo @kres : Undo rollout
   restart @kres : Restart workload
   pause @kres : Pause rollout
   resume @kres : Resume rollout
-  -n,--namespace @none : Select namespace
  set : Update resource configuration
+  -n,--namespace @none : Select namespace
   image @kres : Update container image
   resources @kres : Update resource limits
   env @kres : Set environment variables
-  -n,--namespace @none : Select namespace
  config : Manage cluster configuration
+  -n,--namespace @none : Set namespace
   get-contexts : List contexts
   current-context : Show current context
   use-context @none : Switch context
@@ -151,13 +152,11 @@ kubectl : Kubernetes command-line tool
   view : Show configuration
   set-cluster @none : Configure cluster
   set-credentials @none : Configure credentials
-  -n,--namespace @none : Set namespace
  cluster-info : Show cluster information
  top : Show resource usage
+  -n,--namespace @none : Select namespace
   nodes : Node resource usage
   pods : Pod resource usage
-  -n,--namespace @none : Select namespace
- describe : Describe resource
  wait @kres : Wait for resource condition
   --for @none : Condition to wait for
   --timeout @none : Maximum wait time

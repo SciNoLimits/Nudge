@@ -223,7 +223,6 @@ colcon : ROS workspace build tool
   > Build selected packages and their dependencies using the configured build extensions.
   = colcon build [options]
   --build-base @dirs : Build directory
-  --install-base @dirs : Install directory
   --log-base @dirs : Log directory
   --packages-select @cpkg : Build selected packages
   --packages-up-to @cpkg : Build packages and dependencies
