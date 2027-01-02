@@ -1,18 +1,62 @@
 name: ci
+
 on: [push, pull_request]
+
+permissions:
+  contents: read
+
 jobs:
-  test:
+  test-linux:
+    name: Test Linux
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+
     steps:
       - uses: actions/checkout@v5
 
-      - name: Install Zsh
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Zsh and Fish
         run: |
           sudo apt-get update
           sudo apt-get install -y zsh fish
 
       - name: Test Rust
-        run: cargo test && cargo build --release
+        run: cargo test
+
+      - name: Build release
+        run: cargo build --release
+
+      - name: Check Bash integration
+        run: bash -n shell/nudge.bash
+
+      - name: Check Zsh integration
+        run: zsh -n shell/nudge.zsh
+
+      - name: Check Fish integration
+        run: fish --no-execute shell/nudge.fish
+
+      - name: Lint specs
+        run: cargo run --release -- lint specs/*.spec
+
+  test-macos:
+    name: Test macOS
+    runs-on: macos-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Fish
+        run: brew install fish
+
+      - name: Test Rust
+        run: cargo test
+
+      - name: Build release
+        run: cargo build --release
 
       - name: Check Bash integration
         run: bash -n shell/nudge.bash
