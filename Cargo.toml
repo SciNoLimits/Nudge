@@ -9,6 +9,12 @@ repository = "https://github.com/SciNoLimits/Nudge"
 readme = "README.md"
 keywords = ["cli", "autocomplete", "shell", "bash", "zsh"]
 categories = ["command-line-utilities"]
+exclude = [
+    "docs/*",
+    "dist/*",
+    "scripts/*",
+    ".github/*",
+]
 
 [[bin]]
 name = "nudge"
