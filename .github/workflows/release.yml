@@ -7,18 +7,38 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: nudge-release
+  cancel-in-progress: false
+
 jobs:
   build:
     strategy:
       matrix:
         include:
-          - arch: amd64
-            target: x86_64
+          - name: linux-amd64
             os: ubuntu-22.04
+            platform: linux
+            arch: amd64
+            target: x86_64
 
-          - arch: arm64
-            target: aarch64
+          - name: linux-arm64
             os: ubuntu-22.04-arm
+            platform: linux
+            arch: arm64
+            target: aarch64
+
+          - name: darwin-arm64
+            os: macos-latest
+            platform: darwin
+            arch: arm64
+            target: aarch64
+
+          - name: darwin-x86_64
+            os: macos-15-intel
+            platform: darwin
+            arch: x86_64
+            target: x86_64
 
     runs-on: ${{ matrix.os }}
 
@@ -31,25 +51,31 @@ jobs:
       - name: Test
         run: cargo test
 
+      - name: Build release binary
+        run: cargo build --release
+
       - name: Build Debian package
+        if: matrix.platform == 'linux'
         run: sh scripts/build-deb.sh
 
-      - name: Build generic Linux archive
+      - name: Build macOS package
+        if: matrix.platform == 'darwin'
+        run: sh scripts/build-pkg.sh
+
+      - name: Build generic archive
         run: |
           set -eu
 
           stage="dist/stage"
-          mkdir -p "$stage"
+          mkdir -p "$stage/fonts" dist
 
-          install -Dm755 target/release/nudge "$stage/nudge"
-          install -Dm644 README.md "$stage/README.md"
-          install -Dm644 LICENSE "$stage/LICENSE"
+          cp target/release/nudge "$stage/nudge"
+          chmod 755 "$stage/nudge"
+          cp README.md "$stage/README.md"
+          cp LICENSE "$stage/LICENSE"
+          cp fonts/SymbolsNerdFontMono-Regular.ttf "$stage/fonts/SymbolsNerdFontMono-Regular.ttf"
 
-          # Include required Nudge font
-          install -Dm644 fonts/SymbolsNerdFontMono-Regular.ttf \
-            "$stage/fonts/SymbolsNerdFontMono-Regular.ttf"
-
-          tar -czf "dist/nudge-linux-${{ matrix.target }}.tar.gz" \
+          tar -czf "dist/nudge-${{ matrix.platform }}-${{ matrix.target }}.tar.gz" \
             -C "$stage" .
 
           rm -rf "$stage"
@@ -57,9 +83,10 @@ jobs:
       - name: Upload release assets
         uses: actions/upload-artifact@v5
         with:
-          name: release-${{ matrix.arch }}
+          name: release-${{ matrix.name }}
           path: |
             dist/*.deb
+            dist/*.pkg
             dist/*.tar.gz
           if-no-files-found: error
 
@@ -83,7 +110,7 @@ jobs:
         run: |
           set -eu
           cd dist
-          sha256sum *.deb *.tar.gz > SHA256SUMS
+          sha256sum *.deb *.pkg *.tar.gz > SHA256SUMS
           sha256sum -c SHA256SUMS
 
       - name: Publish GitHub Release
@@ -93,12 +120,14 @@ jobs:
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" \
               dist/*.deb \
+              dist/*.pkg \
               dist/*.tar.gz \
               dist/SHA256SUMS \
               --clobber
           else
             gh release create "$GITHUB_REF_NAME" \
               dist/*.deb \
+              dist/*.pkg \
               dist/*.tar.gz \
               dist/SHA256SUMS \
               --generate-notes
@@ -173,5 +202,96 @@ jobs:
 
           if ! git diff --cached --quiet; then
             git commit -m "Publish ${GITHUB_REF_NAME} to APT repo"
+            git push origin HEAD:main
+          fi
+
+      - name: Update Homebrew tap
+        env:
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          set -eu
+
+          if [ -z "$TAP_TOKEN" ]; then
+            echo "HOMEBREW_TAP_TOKEN secret is missing; skipping Homebrew update." >&2
+            exit 0
+          fi
+
+          git clone "https://x-access-token:${TAP_TOKEN}@github.com/scinolimits/homebrew-tap.git" /tmp/homebrew-tap
+          mkdir -p /tmp/homebrew-tap/Formula
+
+          python3 - <<'PY'
+          import os, textwrap
+
+          tag = os.environ["TAG_NAME"]
+          ver = tag.lstrip("v")
+
+          sums = {}
+          with open("dist/SHA256SUMS") as f:
+              for line in f:
+                  h, name = line.strip().split()
+                  sums[name] = h
+
+          repo = repo = f"https://github.com/scinolimits/Nudge/releases/download/{tag}"
+          homepage = "https://scinolimits.github.io/Nudge"
+
+          formula = textwrap.dedent(f"""\
+          class Nudge < Formula
+            desc "Popup autocomplete and inline documentation for bash, zsh and fish"
+            homepage "{homepage}"
+            version "{ver}"
+            license "Apache-2.0"
+
+            on_macos do
+              if Hardware::CPU.arm?
+                url "{repo}/nudge-darwin-aarch64.tar.gz"
+                sha256 "{sums["nudge-darwin-aarch64.tar.gz"]}"
+              else
+                url "{repo}/nudge-darwin-x86_64.tar.gz"
+                sha256 "{sums["nudge-darwin-x86_64.tar.gz"]}"
+              end
+            end
+
+            on_linux do
+              if Hardware::CPU.arm?
+                url "{repo}/nudge-linux-aarch64.tar.gz"
+                sha256 "{sums["nudge-linux-aarch64.tar.gz"]}"
+              else
+                url "{repo}/nudge-linux-x86_64.tar.gz"
+                sha256 "{sums["nudge-linux-x86_64.tar.gz"]}"
+              end
+            end
+
+            def install
+              bin.install "nudge"
+              (share/"nudge/fonts").install "fonts/SymbolsNerdFontMono-Regular.ttf" if File.exist?("fonts/SymbolsNerdFontMono-Regular.ttf")
+            end
+
+            def caveats
+              <<~EOS
+                Run once to enable shell integration:
+                  nudge setup
+
+                To install the bundled Nerd Font symbols on macOS:
+                  cp #{{opt_share}}/nudge/fonts/SymbolsNerdFontMono-Regular.ttf ~/Library/Fonts/
+              EOS
+            end
+
+            test do
+              assert_match version.to_s, shell_output("#{{bin}}/nudge --version")
+            end
+          end
+          """)
+
+          with open("/tmp/homebrew-tap/Formula/nudge.rb", "w") as out:
+              out.write(formula)
+          PY
+
+          cd /tmp/homebrew-tap
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula/nudge.rb
+          if ! git diff --cached --quiet; then
+            git commit -m "Update nudge to ${TAG_NAME}"
             git push origin HEAD:main
           fi
