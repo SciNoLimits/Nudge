@@ -58,6 +58,10 @@ nudge : Autocomplete settings
   > Delete the record of accepted suggestions, so lists return to spec order.
   = nudge forget
 
+ lint @files : Check spec files
+  > Report mistakes in specs, such as bad indentation or missing generators.
+  = nudge lint <file.spec>...
+
  cache : Manage completion cache
   > Manage locally cached dynamic generator outputs.
   = nudge cache <command>
@@ -68,6 +72,7 @@ nudge : Autocomplete settings
   = nudge init <shell>
   bash : Bash integration
   zsh : Zsh integration
+  fish : Fish integration
 
  complete @none : List suggestions as text
   > Print the suggestions for a command line, which helps when testing a spec.

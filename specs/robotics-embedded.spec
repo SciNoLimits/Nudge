@@ -61,7 +61,7 @@ arduino-cli : Arduino development CLI
   --programmer @none : Select programmer
  monitor : Open serial monitor
   --port @serial : Select serial port
-  --config baudrate=@none : Set baud rate
+  --config @none : Set an option, such as baudrate=115200
  lib : Manage libraries
   list : List installed libraries
   search @none : Search libraries

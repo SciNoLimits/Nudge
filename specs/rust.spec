@@ -39,8 +39,8 @@ cargo : Rust package manager
   --workspace : Test workspace packages
   --doc : Run documentation tests
   --no-run : Compile tests without executing
-  -- --nocapture : Show test output
-  -- --test-threads @none : Set test thread count
+  !-- --nocapture : Show test output
+  !-- --test-threads=| : Set test thread count
 
  check : Analyze package without building final binaries
   > Quickly verify types and borrow checking.
@@ -58,14 +58,14 @@ cargo : Rust package manager
   --all-targets : Check all targets
   --all-features : Enable all features
   --features @none : Enable selected features
-  -- -D warnings : Treat warnings as errors
+  !-- -D warnings : Treat warnings as errors
 
  fmt : Format Rust source
   > Format all Rust files using rustfmt.
   = cargo fmt [options]
   --check : Check formatting without modifying
   --all : Format all workspace packages
-  -- --check : Check rustfmt output
+  !-- --check : Check rustfmt output
 
  add : Add dependencies
   > Add crates to Cargo.toml.

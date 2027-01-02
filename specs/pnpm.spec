@@ -84,10 +84,9 @@ pnpm : Fast, disk-efficient JavaScript package manager
   --json @none : Output JSON
   --audit-level @none : Set minimum severity level
 
- run : Execute package scripts
+ run @pnpm_scripts : Execute package scripts
   > Run scripts declared in the current package.json. Supports lifecycle hooks and script arguments.
   = pnpm run <script> [args]
-  @pnpm_scripts : Available project scripts
   --if-present @none : Skip when script is missing
   --parallel @none : Run scripts concurrently
   --sequential @none : Run scripts sequentially
@@ -264,10 +263,6 @@ pnpm : Fast, disk-efficient JavaScript package manager
  info : Show package information
   > Display metadata about a package from the configured registry.
   = pnpm info <package> [field]
-
- store-dir : Show package store location
-  > Display the configured content-addressable store directory.
-  = pnpm store path
 
  completion : Generate shell completion script
   > Generate shell completion definitions for the current shell.

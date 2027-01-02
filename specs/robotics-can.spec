@@ -40,7 +40,7 @@ ip : CAN interface configuration
  > Configure SocketCAN interfaces.
  = ip link set interface type can [options]
  set @can : Select CAN interface
- type can : Configure CAN protocol
+ !type can bitrate | : Configure the CAN bitrate
  bitrate @none : Set bitrate
  restart-ms @none : Automatic restart delay
  berr-reporting @none : Bus error reporting

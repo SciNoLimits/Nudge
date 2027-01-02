@@ -149,7 +149,7 @@ gh : GitHub CLI
 
   clone : Clone repository
    --fork : Clone fork instead
-   -- -- : Pass options to git clone
+   -- : Pass options to git clone
 
   create : Create repository
    --public : Public repository

@@ -246,7 +246,7 @@ colcon : ROS workspace build tool
   --cmake-force-configure : Force CMake configuration
   --continue-on-error : Continue building after package failures
   --allow-overriding @cpkg : Allow overriding underlay packages
-  -- Abbreviate : Pass remaining arguments to build extensions
+  -- : Pass remaining arguments to build extensions
  test : Run workspace tests
   > Run tests for packages in the workspace.
   = colcon test [options]
