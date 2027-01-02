@@ -13,6 +13,9 @@
 
 </div>
 
+[![GitHub Release Downloads](https://shields.io)](https://github.com)
+[![Crates.io Downloads](https://shields.io)](https://crates.io)
+
 Nudge runs a lightweight pseudo-terminal beside your normal shell prompt and opens a
 rounded completion menu at the cursor. Suggestions are ranked from bundled specs,
 usage history, shell paths, environment variables, dynamic generators, file paths,
