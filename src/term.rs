@@ -1,10 +1,10 @@
 //! Runs the shell inside a pseudo-terminal and paints suggestions over it.
-use crate::{danger, usage};
 use crate::{
     config::Config,
     engine::{cache_dir, command_of, Item, Kind, Specs},
     ui,
 };
+use crate::{danger, usage};
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{Read, Write};
@@ -119,7 +119,7 @@ struct Ui {
     enabled: bool,
     details: Option<bool>, // Ctrl+Space overrides the automatic choice
     shown: bool,           // the side card is on screen
-    force: bool,   // triggered by 1st Ctrl+Space
+    force: bool,           // triggered by 1st Ctrl+Space
     line: String,
     list: Option<Reply>,
     sel: usize,
@@ -340,7 +340,9 @@ impl Ui {
         );
         let card = match (want_doc, beside) {
             (false, _) => vec![],
-            (true, Some(w)) => ui::doc_card(&list.items[sel], &body, &usage, warning, w, room, &cfg),
+            (true, Some(w)) => {
+                ui::doc_card(&list.items[sel], &body, &usage, warning, w, room, &cfg)
+            }
             (true, None) => ui::doc_card(
                 &list.items[sel],
                 &body,
@@ -515,9 +517,15 @@ impl Ui {
 
 /// Enter inserts the highlighted row, unless what is typed should simply run.
 fn enter_accepts(item: &Item, word: &str, moved: bool) -> bool {
-    if moved { return true }
-    if word.is_empty() { return item.enter == 2 }
-    if item.enter == 0 || word.ends_with(['/', '=']) { return false }
+    if moved {
+        return true;
+    }
+    if word.is_empty() {
+        return item.enter == 2;
+    }
+    if item.enter == 0 || word.ends_with(['/', '=']) {
+        return false;
+    }
     let lower_val = item.value.to_lowercase();
     let lower_word = word.to_lowercase();
     lower_val.starts_with(&lower_word) || (!item.hits.is_empty() && lower_val != lower_word)
@@ -553,7 +561,15 @@ pub fn wrap(shell: &str) -> i32 {
     let (mut master, mut slave): (RawFd, RawFd) = (0, 0);
     let mut saved: libc::termios = unsafe { zeroed() };
     if unsafe { libc::tcgetattr(0, &mut saved) } != 0
-        || unsafe { libc::openpty(&mut master, &mut slave, std::ptr::null_mut(), &saved, &ws) } != 0
+        || unsafe {
+            libc::openpty(
+                &mut master,
+                &mut slave,
+                std::ptr::null_mut(),
+                &saved as *const _ as *mut _,
+                &ws as *const _ as *mut _,
+            )
+        } != 0
     {
         return 222;
     }
@@ -581,7 +597,7 @@ pub fn wrap(shell: &str) -> i32 {
     unsafe {
         cmd.pre_exec(|| {
             libc::setsid();
-            libc::ioctl(0, libc::TIOCSCTTY, 0);
+            libc::ioctl(0, libc::TIOCSCTTY as libc::c_ulong, 0);
             Ok(())
         });
     }
