@@ -1,16 +1,16 @@
 Package: nudge
-Version: 1.0.2
+Version: 1.0.3
 Architecture: arm64
 Maintainer: SciNoLimits <https://github.com/SciNoLimits>
 Depends: libc6 (>= 2.34), coreutils
 Recommends: man-db, fontconfig
-Filename: pool/main/n/nudge/nudge_1.0.2_arm64.deb
-Size: 1834016
-MD5sum: b2a0cd53430650b6b2f891b4a6de59f4
-SHA1: ca800972adad7003488f79ccb1e4c96a45146afe
-SHA256: e9ac21f6b711385faa3f94843337e2356ba107654ed3d5437ec0f3684ed7ca84
+Filename: pool/main/n/nudge/nudge_1.0.3_arm64.deb
+Size: 1867738
+MD5sum: 66074bd44913bd5086afad136e0f7af7
+SHA1: 636e5284d81e62db36da1500fe515c1fcdbff587
+SHA256: 299a2d187e43e3afcd6d6f5b6e30b263af1f8f99e5435d6ef4f14e9f4fb5d474
 Section: shells
 Priority: optional
-Description: Popup autocomplete for bash and zsh
+Description: Popup autocomplete for bash, zsh and fish
  Run "nudge setup" once to enable it for your user.
 
