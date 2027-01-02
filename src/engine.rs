@@ -215,7 +215,7 @@ include!(concat!(env!("OUT_DIR"), "/bundled_specs.rs"));
 
 impl Specs {
     pub fn load() -> Specs {
-        let mut texts: Vec<String> = BUNDLED_SPECS.iter().map(|s| (*s).to_string()).collect();
+        let mut texts: Vec<String> = BUNDLED_SPECS.iter().map(|s| s.1.to_string()).collect();
         let mut user: Vec<PathBuf> = fs::read_dir(config_dir())
             .into_iter()
             .flatten()
@@ -424,7 +424,9 @@ impl Specs {
                     }),
             );
         } else if here.sub.is_empty() && (!cur.is_empty() || self.root.get(&path[0]).is_some()) {
-            found = paths(&cur, false);
+            // the command can run as it is, so Enter must not insert a snippet unasked
+            found.iter_mut().for_each(|i| i.enter = 1);
+            found.extend(paths(&cur, false));
         }
         done(&cur, found)
     }
@@ -537,7 +539,7 @@ pub fn command_of(line: &str) -> String {
         .to_string()
 }
 
-fn strip_prefixes(mut words: Vec<String>) -> Vec<String> {
+pub fn strip_prefixes(mut words: Vec<String>) -> Vec<String> {
     if let Some(i) = words
         .iter()
         .rposition(|w| w.chars().all(|c| ";|&".contains(c)))
@@ -959,25 +961,12 @@ mod spec_files {
     use super::*;
 
     #[test]
-    fn bundled_specs_are_well_formed() {
-        let mut gens = std::collections::HashMap::new();
-        for file in fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/specs")).unwrap() {
-            let path = file.unwrap().path();
-            let mut entry_depth = 0;
-            for (n, line) in fs::read_to_string(&path).unwrap().lines().enumerate() {
-                let t = line.trim_start();
-                let depth = line.len() - t.len();
-                if let Some((name, cmd)) = line.strip_prefix('@').and_then(|r| r.split_once('=')) {
-                    let (name, cmd) = (name.trim().to_string(), cmd.trim().to_string());
-                    if let Some(old) = gens.insert(name.clone(), cmd.clone()) {
-                        assert_eq!(old, cmd, "{path:?}: @{name} means two different things");
-                    }
-                } else if t.starts_with("> ") || t.starts_with("= ") {
-                    assert!(depth > entry_depth, "{path:?}:{}: indent under its entry", n + 1);
-                } else if !t.is_empty() && !t.starts_with(['-', '#', '!']) {
-                    entry_depth = depth;
-                }
-            }
+    fn snippets_show_without_taking_over_enter() {
+        let specs = Specs::load();
+        for (line, want) in [("cargo test ", "-- --nocapture"), ("openssl ", "rand -hex 32")] {
+            let items = specs.suggest(line, false).1;
+            let found = items.iter().find(|i| i.value == want).expect(line);
+            assert_eq!(found.enter, 1, "{line}");
         }
     }
 

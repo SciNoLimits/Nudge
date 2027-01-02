@@ -392,6 +392,7 @@ pub fn doc_card(
     item: &Item,
     body: &str,
     usage: &str,
+    warning: Option<&str>,
     width: usize,
     max_rows: usize,
     cfg: &Config,
@@ -399,7 +400,11 @@ pub fn doc_card(
     if width < 22 || max_rows < 4 {
         return vec![];
     }
-    let t = palette(&cfg.theme);
+    let mut t = palette(&cfg.theme);
+    let danger = readable((255, 105, 105), &cfg.theme);
+    if warning.is_some() {
+        t.border = danger;
+    }
     let text_w = width - 4;
     let clean = |s: &str| -> String {
         s.chars()
@@ -413,6 +418,13 @@ pub fn doc_card(
     };
 
     let mut free = max_rows - 4; // borders, title, kind
+    // the warning claims its room before the usage line and the description
+    let mut warn_lines = vec![];
+    if let Some(w) = warning.filter(|_| free > 0) {
+        let mark = if cfg.icons == "nerd" { "\u{f071}" } else { "!" };
+        warn_lines = wrap_text(&format!("{mark} {w}"), text_w, free.min(3));
+        free = free.saturating_sub(warn_lines.len() + 1);
+    }
     let mut usage_lines = vec![];
     if !usage.is_empty() && free >= 2 {
         usage_lines = wrap_text(&clean(usage), text_w, (free - 1).min(2));
@@ -433,6 +445,15 @@ pub fn doc_card(
         row(format!("{}\x1b[1m", fg_rgb(t.match_fg)), &title),
         row(format!("{}\x1b[3m", fg_rgb(t.dim)), &fit(&meta, text_w)),
     ];
+    if !warn_lines.is_empty() {
+        // a blank line above, when the card has room for it
+        if max_rows > warn_lines.len() + 4 {
+            out.push(row(String::new(), &" ".repeat(text_w)));
+        }
+        for l in &warn_lines {
+            out.push(row(format!("{}\x1b[1m", fg_rgb(danger)), l));
+        }
+    }
     if !body_lines.is_empty() {
         out.push(row(String::new(), &" ".repeat(text_w)));
         for l in &body_lines {
@@ -497,7 +518,7 @@ mod tests {
                     assert_eq!(columns(&l), w, "{line} at {cols}");
                 }
                 for i in &items {
-                    for l in doc_card(i, &i.detail, &i.usage, 32, 20, &c) {
+                    for l in doc_card(i, &i.detail, &i.usage, Some("Overwrites history on the remote"), 32, 20, &c) {
                         assert_eq!(columns(&l), 32, "{}", i.value);
                     }
                 }

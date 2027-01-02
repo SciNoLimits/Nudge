@@ -15,11 +15,12 @@ fn main() {
         .collect();
     entries.sort();
 
-    let mut code = String::from("pub const BUNDLED_SPECS: &[&str] = &[\n");
+    let mut code = String::from("pub const BUNDLED_SPECS: &[(&str, &str)] = &[\n");
     for path in entries {
         let abs = fs::canonicalize(&path).unwrap();
         println!("cargo:rerun-if-changed={}", abs.display());
-        code.push_str(&format!("    include_str!({:?}),\n", abs.display()));
+        let name = path.file_name().unwrap().to_string_lossy();
+        code.push_str(&format!("    ({:?}, include_str!({:?})),\n", name, abs.display()));
     }
     code.push_str("];\n");
 

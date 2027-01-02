@@ -1,5 +1,5 @@
 //! Runs the shell inside a pseudo-terminal and paints suggestions over it.
-use crate::usage;
+use crate::{danger, usage};
 use crate::{
     config::Config,
     engine::{cache_dir, command_of, Item, Kind, Specs},
@@ -300,8 +300,15 @@ impl Ui {
         let (below, above) = (height.saturating_sub(row + 1), row);
 
         let kind = list.items[sel].kind;
+        // judge the line as it would read with this row accepted
+        let typed = self.line.chars().count().saturating_sub(list.len);
+        let mut line: String = self.line.chars().take(typed).collect();
+        line += &list.items[sel].value.replace('|', "");
+        let warning = danger::check(&line);
         let want_doc = self.details.unwrap_or(
-            cfg.desc && matches!(kind, Kind::Cmd | Kind::Sub | Kind::Flag | Kind::Short),
+            cfg.desc
+                && (warning.is_some()
+                    || matches!(kind, Kind::Cmd | Kind::Sub | Kind::Flag | Kind::Short)),
         );
         let (width, beside) = ui::layout(&list.items, &list.hints, &cfg, cols, want_doc);
         let len = list.len;
@@ -333,11 +340,12 @@ impl Ui {
         );
         let card = match (want_doc, beside) {
             (false, _) => vec![],
-            (true, Some(w)) => ui::doc_card(&list.items[sel], &body, &usage, w, room, &cfg),
+            (true, Some(w)) => ui::doc_card(&list.items[sel], &body, &usage, warning, w, room, &cfg),
             (true, None) => ui::doc_card(
                 &list.items[sel],
                 &body,
                 &usage,
+                warning,
                 width,
                 room.saturating_sub(lines.len()),
                 &cfg,
@@ -440,8 +448,14 @@ impl Ui {
 
     /// Keys for the panel. Returns the bytes to hand to the shell.
     fn key(&mut self, input: &[u8]) -> Vec<u8> {
+        // newer keyboard protocols spell Ctrl+Space and Esc out
+        let key: &[u8] = match input {
+            b"\x1b[32;5u" | b"\x1b[27;5;32~" => b"\x00",
+            b"\x1b[27u" => b"\x1b",
+            other => other,
+        };
         // Ctrl+Space sends ASCII NUL (0x00)
-        if input == b"\x00" {
+        if key == b"\x00" {
             if self.list.is_some() {
                 self.details = Some(!self.shown);
             } else {
@@ -452,7 +466,7 @@ impl Ui {
         }
         if let Some(list) = &self.list {
             let count = list.items.len();
-            match input {
+            match key {
                 b"\x1b[A" | b"\x1bOA" if count > 0 => {
                     self.sel = if self.sel == 0 {
                         count - 1

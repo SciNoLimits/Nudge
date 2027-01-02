@@ -9,7 +9,7 @@ jobs:
       - name: Install Zsh
         run: |
           sudo apt-get update
-          sudo apt-get install -y zsh
+          sudo apt-get install -y zsh fish
 
       - name: Test Rust
         run: cargo test && cargo build --release
@@ -19,3 +19,9 @@ jobs:
 
       - name: Check Zsh integration
         run: zsh -n shell/nudge.zsh
+
+      - name: Check Fish integration
+        run: fish --no-execute shell/nudge.fish
+
+      - name: Lint specs
+        run: cargo run --release -- lint specs/*.spec

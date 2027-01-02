@@ -1,4 +1,6 @@
 mod config;
+mod danger;
+mod lint;
 mod engine;
 mod icons;
 mod learn;
@@ -18,8 +20,9 @@ const HELP: &str = "nudge - terminal autocomplete
   nudge doctor                             check the setup
   nudge learn [--deep] <command>...        build a spec from --help
   nudge forget                             reset usage ranking
+  nudge lint <file.spec>...                check specs before sharing
   nudge cache clear                        forget cached values
-  nudge init bash|zsh                      print the shell integration
+  nudge init bash|zsh|fish                 print the shell integration
   nudge complete \"<line>\"                  list suggestions as text
   nudge version";
 
@@ -49,7 +52,7 @@ const HELP: &str = "nudge - terminal autocomplete
       println!("  {card}                      {rst}");
       println!("  {card}     {white}▀█▄{rst}{card}              {rst}");
       println!("  {card}       {white}▀█▄{rst}{card}            {rst}   {title}Nudge{rst} {ver_c}v{ver}{rst}");
-      println!("  {card}         {white}▀█{rst}{card} {pill}{card}  {rst}   {dim}Popup autocomplete for bash & zsh{rst}");
+      println!("  {card}         {white}▀█{rst}{card} {pill}{card}  {rst}   {dim}Popup autocomplete for bash, zsh & fish{rst}");
       println!("  {card}       {white}▄█▀{rst}{card}            {rst}   {dim}{url}{rst}");
       println!("  {card}     {white}▄█▀{rst}{card}              {rst}");
       println!("  {card}                      {rst}");
@@ -60,12 +63,22 @@ const HELP: &str = "nudge - terminal autocomplete
 
 fn setup(remove: bool) {
     let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_else(|_| "nudge".into());
-    for shell in ["bash", "zsh"] {
-        let rc = engine::home().join(format!(".{shell}rc"));
-        let Ok(text) = std::fs::read_to_string(&rc) else { continue };
+    // bash and zsh files are only edited if present; fish may not have one yet
+    let fish = engine::config_dir().with_file_name("fish");
+    let shells = [
+        (engine::home().join(".bashrc"), format!("eval \"$('{exe}' init bash)\" # nudge\n"), false),
+        (engine::home().join(".zshrc"), format!("eval \"$('{exe}' init zsh)\" # nudge\n"), false),
+        (fish.join("config.fish"), format!("'{exe}' init fish | source # nudge\n"), fish.is_dir()),
+    ];
+    for (rc, line, create) in shells {
+        let text = match std::fs::read_to_string(&rc) {
+            Ok(text) => text,
+            Err(_) if create && !remove => String::new(),
+            Err(_) => continue,
+        };
         // also drops lines from earlier versions
         let mut new: String = text.lines().filter(|l| !l.ends_with("# nudge") && !l.contains("nudge/nudge.")).map(|l| format!("{l}\n")).collect();
-        if !remove { new += &format!("eval \"$('{exe}' init {shell})\" # nudge\n") }
+        if !remove { new += &line }
         match std::fs::write(&rc, new) {
             Ok(()) => println!("{} {}", if remove { "removed from" } else { "enabled in" }, rc.display()),
             Err(e) => eprintln!("nudge: {}: {e}", rc.display()),
@@ -77,7 +90,8 @@ fn init(shell: &str) {
     let script = match shell {
         "bash" => include_str!("../shell/nudge.bash"),
         "zsh" => include_str!("../shell/nudge.zsh"),
-        _ => { eprintln!("usage: nudge init bash|zsh"); exit(2) }
+        "fish" => include_str!("../shell/nudge.fish"),
+        _ => { eprintln!("usage: nudge init bash|zsh|fish"); exit(2) }
     };
     let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_else(|_| "nudge".into());
     print!("{}", script.replace("__BIN__", &format!("'{}'", exe.replace('\'', r"'\''"))));
@@ -95,13 +109,16 @@ fn main() {
         println!("{key} = {value}");
     };
     match a.as_slice() {
-        ["wrap", shell @ ("bash" | "zsh")] => exit(term::wrap(shell)),
+        ["wrap", shell @ ("bash" | "zsh" | "fish")] => exit(term::wrap(shell)),
         ["setup"] => setup(false),
         ["setup", "--remove"] => setup(true),
         ["complete", line] => {
             for i in Specs::load().suggest(line, Config::load().fuzzy).1 { println!("{}\t{}", i.value, i.desc) }
         }
         ["init", shell] => init(shell),
+        ["lint", files @ ..] if !files.is_empty() => {
+            if !lint::run(files) { exit(1) }
+        }
         ["learn", rest @ ..] if !rest.is_empty() => {
             let deep = rest.contains(&"--deep");
             for cmd in rest.iter().filter(|a| **a != "--deep") {

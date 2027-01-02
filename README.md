@@ -4,7 +4,7 @@
 
 # Nudge
 
-**Fast, lightweight terminal autocomplete and inline documentation for bash and zsh on Linux.**
+**Fast, lightweight terminal autocomplete and inline documentation for bash, zsh and fish on Linux.**
 
 Fast, local, and built in Rust with minimal dependencies (`libc` and `vt100`).
 
@@ -130,6 +130,7 @@ nudge setup [--remove]                       # install or remove shell hooks
 nudge doctor                                 # inspect dependencies, shell hooks, and specs
 nudge learn [--deep] <command>   # build a spec from its --help
 nudge forget                     # reset usage ranking
+nudge lint <file.spec>...        # check specs before a pull request
 nudge cache clear                            # clear cached generator and man-page data
 nudge init bash|zsh                          # output shell integration script
 nudge complete "<line>"                      # print completions as plain text

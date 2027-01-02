@@ -25,7 +25,7 @@ Depends: libc6 (>= $libc), coreutils
 Recommends: man-db, fontconfig
 Section: shells
 Priority: optional
-Description: Popup autocomplete for bash and zsh
+Description: Popup autocomplete for bash, zsh and fish
  Run "nudge setup" once to enable it for your user.
 CONTROL
 
