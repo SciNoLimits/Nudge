@@ -3,8 +3,16 @@ name = "nudge"
 version = "1.0.2"
 edition = "2021"
 license = "Apache-2.0"
-description = "Popup autocomplete for bash and zsh"
+description = "Popup autocomplete and inline documentation for bash, zsh, and fish"
+homepage = "https://scinolimits.github.io/Nudge/"
 repository = "https://github.com/SciNoLimits/Nudge"
+readme = "README.md"
+keywords = ["cli", "autocomplete", "shell", "bash", "zsh"]
+categories = ["command-line-utilities"]
+
+[[bin]]
+name = "nudge"
+path = "src/main.rs"
 
 [dependencies]
 libc = "0.2"
@@ -15,11 +23,11 @@ lto = true
 strip = true
 
 [package.metadata.deb]
-maintainer = "SciNoLimits prazwaldutta7@gmail.com"
+maintainer = "SciNoLimits <prazwaldutta7@gmail.com>"
 copyright = "2026, SciNoLimits"
 license-file = ["LICENSE", "0"]
 extended-description = """
-Fast, lightweight terminal autocomplete for Linux bash and zsh shells."""
+Fast, lightweight terminal autocomplete for Linux bash, zsh and fish shells."""
 depends = "$auto, man-db, coreutils"
 section = "utils"
 priority = "optional"
@@ -28,4 +36,3 @@ assets = [
     ["fonts/SymbolsNerdFontMono-Regular.ttf", "usr/share/fonts/truetype/nudge/", "644"],
     ["README.md", "usr/share/doc/nudge/", "644"],
 ]
-
