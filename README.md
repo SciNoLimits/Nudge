@@ -13,8 +13,9 @@
 
 </div>
 
-[![GitHub Release Downloads](https://shields.io)](https://github.com)
-[![Crates.io Downloads](https://shields.io)](https://crates.io)
+GitHub Release: [![GitHub Release Downloads](https://img.shields.io/github/downloads/SciNoLimits/Nudge/total)](https://github.com/SciNoLimits/Nudge/releases)
+Crates.io Release: [![Crates.io Downloads](https://img.shields.io/crates/d/nudge-autocomplete)](https://crates.io/crates/nudge-autocomplete)
+
 
 Nudge runs a lightweight pseudo-terminal beside your normal shell prompt and opens a
 rounded completion menu at the cursor. Suggestions are ranked from bundled specs,
